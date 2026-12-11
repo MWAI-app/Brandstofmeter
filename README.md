@@ -1,0 +1,22 @@
+# Brandstofmeter
+
+Voedings- en energietracker voor jonge sporters die rustig willen afvallen. Eén HTML-bestand, gegevens blijven op de telefoon (localStorage).
+
+**Live:** https://mwai-app.github.io/Brandstofmeter/
+
+## Wat het doet
+
+- **Maaltijd via AI zonder account of API-key:** de app kopieert een opdracht, je plakt die met een foto in een gratis AI-app (ChatGPT, Gemini, Copilot, Le Chat) en plakt het JSON-antwoord terug.
+- **Weekmenu's** afgestemd op trainings- en rustdagen, met boodschappenlijst.
+- **Barcode** via Open Food Facts (camera-scan in Chrome op Android, overtypen elders).
+- **Echt verbruik:** na een paar weken rekent de app je werkelijke verbruik terug uit wat je at en je gewichtstrend, en past je doel daarop aan.
+- **Spel:** XP voor vijf pijlers (brandstof, eiwit, groente, slaap, training of rust), weekopdrachten, reeks met joker, badges. Geen punten voor afvallen of voor te weinig eten.
+
+## Veiligheid
+
+- Dagminimum: hooguit 25% tekort en nooit ver onder je ruststofwisseling.
+- Maximaal tempo 1% van je gewicht per week; doelgewicht onder BMI 18,5 wordt geweigerd.
+
+## Tip voor iPhone
+
+Zet de app op je beginscherm (Deel, Zet op beginscherm). Safari wist anders de gegevens van sites die je 7 dagen niet opent. Maak af en toe een back-up via Atleet.
