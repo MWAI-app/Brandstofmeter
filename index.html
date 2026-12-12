@@ -202,6 +202,24 @@ table.t th{color:var(--ink2);font-weight:500}
 .shop label{display:flex;gap:10px;align-items:center;padding:7px 0;border-top:1px solid var(--rule)}
 .shop input{width:20px;height:20px;accent-color:var(--veg)}
 .shop .gone{text-decoration:line-through;color:var(--ink3)}
+.board{border:1px solid rgba(238,242,250,.22);border-radius:14px;padding:12px 14px;background:var(--bg)}
+.board.empty{display:grid;gap:4px}
+.bl{border-top:1px solid var(--rule);padding:8px 0}
+.bl:nth-child(2){border-top:0}
+.bl-main,.bl-add{display:grid;grid-template-columns:minmax(0,1fr) auto 46px;align-items:center;gap:8px}
+.bl-add{padding:6px 0 0 14px;font-size:.92rem;color:var(--ink2);line-height:1.2}
+.bl-name{background:none;border:0;padding:4px 0;text-align:left;font-weight:500;color:var(--ink2)}
+.bl.act .bl-name{color:var(--ink);text-decoration:underline 2px var(--fuel);text-underline-offset:5px}
+.bl .k{text-align:right;font-family:var(--cond);font-size:1.05rem;color:var(--ink)}
+.step{display:inline-flex;align-items:center;border:1px solid var(--rule);border-radius:999px}
+.step button{width:34px;height:34px;border:0;background:none;font-size:1.15rem;border-radius:50%;color:var(--ink)}
+.step span{min-width:64px;text-align:center;font-size:.84rem;white-space:nowrap}
+.vchips{margin:6px 0 2px}
+.chip.sm{min-height:30px;padding:3px 11px;font-size:.84rem}
+.pick{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.pk{display:grid;align-content:start;text-align:left;gap:2px;background:var(--card2);border:1px solid transparent;border-radius:10px;padding:8px 10px;min-height:54px}
+.pk small{color:var(--ink2);font-size:.76rem;line-height:1.2}
+.pk:active{border-color:var(--paper)}
 #toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--paper);color:var(--navy);padding:10px 16px;border-radius:12px;font-weight:500;box-shadow:0 8px 24px rgba(0,0,0,.4);opacity:0;pointer-events:none;transition:opacity .2s;z-index:50;max-width:90vw;text-align:center}
 #toast.show{opacity:1}
 video.scan{width:100%;border-radius:12px;background:#000;max-height:260px;object-fit:cover}
@@ -252,57 +270,168 @@ const mondayOf = k => addDays(k, -((parseKey(k).getDay() + 6) % 7));
 const dow = k => parseKey(k).getDay();
 
 /* ---------- vaste data ---------- */
-// [naam, portie, kcal, eiwit, kh, vet, groente_g, momenten] – richtwaarden, check de verpakking
-// momenten: o=ontbijt, l=lunch, d=diner, t=tussendoor
-const FOODS = [
-  ['Volkoren brood', '1 snee (35 g)', 85, 3.5, 14, 1, 0, 'olt'],
-  ['Wit brood', '1 snee (30 g)', 75, 2.5, 14, 0.8, 0, 'ol'],
-  ['Havermout', '50 g droog', 185, 6.5, 30, 3.5, 0, 'ot'],
-  ['Muesli', '50 g', 185, 5, 30, 4, 0, 'ot'],
-  ['Halfvolle melk', '1 glas (200 ml)', 92, 7, 9.5, 3, 0, 'olt'],
-  ['Magere kwark', '250 g', 135, 23, 9, 0.5, 0, 'ot'],
-  ['Skyr naturel', '150 g', 95, 16, 6, 0.3, 0, 'ot'],
-  ['Griekse yoghurt 10%', '150 g', 195, 9, 6, 15, 0, 'ot'],
-  ['Hüttenkäse', '100 g', 95, 11, 3, 4, 0, 'olt'],
-  ['Ei, gekookt', '1 stuk', 75, 6.5, 0.5, 5, 0, 'olt'],
-  ['Pindakaas', '1 eetlepel (15 g)', 95, 3.5, 2, 7.5, 0, 'olt'],
-  ['Kaas 48+', '1 plak (20 g)', 75, 5, 0, 6, 0, 'ol'],
-  ['Kipfilet (beleg)', '2 plakjes (20 g)', 22, 4, 0.5, 0.4, 0, 'ol'],
-  ['Hagelslag', 'voor 1 snee (15 g)', 60, 0.6, 10, 2, 0, 'ol'],
-  ['Kipfilet', '100 g rauw', 110, 23, 0, 1.5, 0, 'ld'],
-  ['Rundergehakt', '100 g rauw', 220, 19, 0, 16, 0, 'd'],
-  ['Zalm', '100 g', 200, 20, 0, 13, 0, 'd'],
-  ['Tonijn in water', '1 blikje (110 g uitlek)', 110, 25, 0, 1, 0, 'ld'],
-  ['Rijst', '75 g droog', 270, 5.5, 58, 0.5, 0, 'd'],
-  ['Pasta', '85 g droog', 300, 10, 60, 1.5, 0, 'ld'],
-  ['Aardappelen', '200 g gekookt', 150, 4, 32, 0.2, 0, 'd'],
-  ['Wraps', '1 stuk (60 g)', 180, 5, 30, 4, 0, 'ld'],
-  ['Kidneybonen', '100 g uitgelekt', 105, 7, 14, 0.5, 0, 'ld'],
-  ['Groente, portie', '200 g', 55, 3, 7, 0.5, 200, 'ld'],
-  ['Rauwkost / salade', '100 g', 20, 1, 3, 0.2, 100, 'ld'],
-  ['Banaan', '1 stuk', 105, 1.3, 24, 0.4, 0, 'olt'],
-  ['Appel', '1 stuk', 80, 0.4, 19, 0.2, 0, 'olt'],
-  ['Blauwe bessen', '100 g', 57, 0.7, 12, 0.3, 0, 'ot'],
-  ['Noten, ongezouten', '1 handje (25 g)', 160, 5, 4, 14, 0, 't'],
-  ['Eiwitshake (whey, water)', '30 g poeder', 115, 23, 2, 1.5, 0, 'ot'],
-  ['Eiwitreep', '1 reep (55 g)', 200, 20, 18, 7, 0, 't'],
-  ['Rijstwafel', '1 stuk', 30, 0.7, 6.5, 0.2, 0, 'lt'],
-  ['Mueslireep', '1 reep (25 g)', 100, 1.5, 17, 3, 0, 't'],
-  ['Stroopwafel', '1 stuk', 130, 1, 19, 5.5, 0, 't'],
-  ['Chips', '1 zakje (40 g)', 210, 2.5, 21, 13, 0, 't'],
-  ['Patat', 'middel (150 g)', 450, 5, 55, 22, 0, 'ld'],
-  ['Fritessaus', '1 portie (25 g)', 75, 0.2, 2.5, 7, 0, 'ld'],
-  ['Frikandel', '1 stuk', 200, 9, 6, 16, 0, 'ldt'],
-  ['Kroket', '1 stuk', 230, 6, 18, 15, 0, 'ldt'],
-  ['Pizza margherita', 'hele (350 g)', 850, 35, 105, 30, 50, 'ld'],
-  ['Cola', '1 blikje (330 ml)', 140, 0, 35, 0, 0, 'ldt'],
-  ['Cola zero', '1 blikje (330 ml)', 1, 0, 0, 0, 0, 'ldt'],
-  ['Energiedrank', '1 blikje (250 ml)', 115, 0, 27, 0, 0, 'ot'],
-  ['Sinaasappelsap', '1 glas (200 ml)', 90, 1.4, 20, 0.2, 0, 'olt'],
-  ['Bier (pils)', '1 glas (250 ml)', 105, 1, 8, 0, 0, 'dt'],
-  ['Cappuccino', '1 kop', 70, 4, 6, 3.5, 0, 'olt'],
-  ['Sportdrank', '500 ml', 120, 0, 30, 0, 0, 't'],
+// Productcatalogus voor het bord. Richtwaarden; check de verpakking.
+// F(id, naam, portie, kcal, eiwit, kh, vet, groente_g, momenten, soort, opties)
+// momenten: o=ontbijt, l=lunch, d=diner, t=tussendoor ('' = alleen als toevoeging of via zoeken)
+// opties: s = korte naam in een zin ("met kaas"), unit = [enkel, meervoud] telbaar, lab = naam bij aantal,
+//         def = standaard aantal, pu = rekent mee per sneetje, var = soorten (mager/halfvol/vol), dv = standaardsoort
+const F = (id, n, p, kcal, e, kh, v, g, m, c, o = {}) => ({id, n, p, kcal, e, kh, v, g, m, c, s: o.s || n.toLowerCase(), ...o});
+const V = (k, l, s, kcal, e, kh, v) => ({k, l, s, kcal, e, kh, v});
+const SNEE = {unit: ['sneetje', 'sneetjes'], def: 2};
+const STUK = {unit: ['stuk', 'stuks']};
+const CAT = [
+  // brood
+  F('brood_volkoren', 'Volkoren brood', '1 snee (35 g)', 85, 3.5, 14, 1, 0, 'olt', 'brood', {...SNEE, lab: ['volkoren boterham', 'volkoren boterhammen']}),
+  F('brood_bruin', 'Bruin brood', '1 snee (35 g)', 80, 3, 14, 1, 0, 'olt', 'brood', {...SNEE, lab: ['bruine boterham', 'bruine boterhammen']}),
+  F('brood_wit', 'Wit brood', '1 snee (30 g)', 75, 2.5, 14, 0.8, 0, 'olt', 'brood', {...SNEE, lab: ['witte boterham', 'witte boterhammen']}),
+  F('broodje', 'Bolletje of broodje', '1 stuk (60 g)', 150, 5, 28, 1.5, 0, 'olt', 'brood', {...STUK, def: 1, lab: ['broodje', 'broodjes']}),
+  F('krentenbol', 'Krentenbol', '1 stuk (60 g)', 160, 4.5, 29, 2.5, 0, 'ot', 'brood', {...STUK, def: 1, lab: ['krentenbol', 'krentenbollen']}),
+  F('croissant', 'Croissant', '1 stuk (45 g)', 190, 4, 21, 10, 0, 'o', 'brood', {...STUK, def: 1, lab: ['croissant', 'croissants']}),
+  F('beschuit', 'Beschuit', '1 stuk', 38, 1.1, 7, 0.4, 0, 'ot', 'brood', {...STUK, def: 2, lab: ['beschuit', 'beschuiten']}),
+  F('rijstwafel', 'Rijstwafel', '1 stuk', 30, 0.7, 6.5, 0.2, 0, 'lt', 'brood', {...STUK, def: 2, lab: ['rijstwafel', 'rijstwafels']}),
+  F('wrap', 'Wrap', '1 stuk (60 g)', 180, 5, 30, 4, 0, 'ld', 'wrap', {...STUK, def: 2, lab: ['wrap', 'wraps']}),
+  // beleg (per sneetje)
+  F('kaas48', 'Kaas 48+', '1 plak (20 g)', 75, 5, 0, 6, 0, '', 'beleg', {s: 'kaas', pu: true}),
+  F('kaas30', 'Kaas 30+', '1 plak (20 g)', 55, 6, 0, 3.5, 0, '', 'beleg', {s: 'kaas 30+', pu: true}),
+  F('pindakaas', 'Pindakaas', '1 laag (15 g)', 95, 3.5, 2, 7.5, 0, '', 'beleg', {pu: true}),
+  F('kipfilet_beleg', 'Kipfilet (beleg)', '2 plakjes (20 g)', 22, 4, 0.5, 0.4, 0, '', 'beleg', {s: 'kipfilet', pu: true}),
+  F('ham', 'Ham', '1 plak (15 g)', 17, 3, 0.2, 0.5, 0, '', 'beleg', {pu: true}),
+  F('smeerkaas', 'Smeerkaas', '1 laag (15 g)', 40, 1.5, 0.5, 3.5, 0, '', 'beleg', {pu: true}),
+  F('huttenkase', 'Hüttenkäse', '1 laag (30 g)', 28, 3.5, 1, 1.2, 0, '', 'beleg', {pu: true}),
+  F('jam', 'Jam', '1 laag (15 g)', 37, 0.1, 9, 0, 0, '', 'beleg', {pu: true}),
+  F('hagelslag', 'Hagelslag', '1 laag (15 g)', 60, 0.6, 10, 2, 0, '', 'beleg', {pu: true}),
+  F('appelstroop', 'Appelstroop', '1 laag (15 g)', 40, 0.2, 10, 0, 0, '', 'beleg', {pu: true}),
+  F('chocopasta', 'Chocopasta', '1 laag (15 g)', 80, 0.9, 8.5, 4.7, 0, '', 'beleg', {pu: true}),
+  F('honing', 'Honing', '1 theelepel (7 g)', 22, 0, 6, 0, 0, '', 'beleg', {pu: true}),
+  F('filet', 'Filet americain', '1 laag (20 g)', 50, 3, 0.4, 4, 0, '', 'beleg', {pu: true}),
+  F('avocado', 'Avocado', '¼ stuk (35 g)', 55, 0.7, 0.6, 5, 0, '', 'beleg', {pu: true}),
+  F('tomaat_komk', 'Tomaat of komkommer', '4 plakjes (40 g)', 7, 0.3, 1, 0.1, 40, '', 'beleg', {s: 'tomaat of komkommer', pu: true}),
+  F('boter', 'Boter', '1 dun laagje (5 g)', 18, 0, 0, 2, 0, '', 'beleg', {pu: true, dv: 'halvarine', var: [V('halvarine', 'halvarine', 'halvarine', 18, 0, 0, 2), V('roomboter', 'roomboter', 'roomboter', 37, 0, 0, 4)]}),
+  F('ei', 'Ei', '1 stuk', 75, 6.5, 0.5, 5, 0, 'ol', 'eiwit', {unit: ['ei', 'eieren'], def: 1, lab: ['ei', 'eieren'], dv: 'gekookt', var: [V('gekookt', 'gekookt', 'ei', 75, 6.5, 0.5, 5), V('gebakken', 'gebakken', 'gebakken ei', 95, 6.5, 0.5, 7.5)]}),
+  // ontbijtgranen en pap
+  F('havermout', 'Havermout', '50 g droog', 185, 6.5, 30, 3.5, 0, 'ot', 'pap'),
+  F('muesli', 'Muesli', '50 g', 185, 5, 30, 4, 0, 'ot', 'granen'),
+  F('cruesli', 'Cruesli', '50 g', 225, 4, 32, 9, 0, 'ot', 'granen'),
+  F('granola', 'Granola', '50 g', 230, 5, 30, 10, 0, 'ot', 'granen'),
+  F('cornflakes', 'Cornflakes', '30 g', 113, 2.2, 25, 0.3, 0, 'ot', 'granen'),
+  // yoghurt en kwark
+  F('yoghurt', 'Yoghurt', '150 g', 70, 6, 7, 2.3, 0, 'otd', 'zuivel', {dv: 'halfvol', var: [V('mager', 'mager', 'magere yoghurt', 55, 6, 6, 0.2), V('halfvol', 'halfvol', 'halfvolle yoghurt', 70, 6, 7, 2.3), V('vol', 'vol', 'volle yoghurt', 95, 5.5, 7, 5), V('grieks', 'Grieks', 'Griekse yoghurt', 195, 9, 6, 15)]}),
+  F('kwark', 'Kwark', '150 g', 80, 13.5, 5.5, 0.3, 0, 'otd', 'zuivel', {dv: 'mager', var: [V('mager', 'mager', 'magere kwark', 80, 13.5, 5.5, 0.3), V('halfvol', 'halfvol', 'halfvolle kwark', 100, 12, 6, 2.5), V('vol', 'vol', 'volle kwark', 170, 11, 5, 11)]}),
+  F('skyr', 'Skyr', '150 g', 95, 16, 6, 0.3, 0, 'otd', 'zuivel'),
+  F('vla', 'Vla', '150 ml', 160, 4.5, 26, 4, 0, 'dt', 'zuivel', {s: 'vla'}),
+  // fruit
+  F('banaan', 'Banaan', '1 stuk', 105, 1.3, 24, 0.4, 0, 'oltd', 'fruit', {unit: ['stuk', 'stuks'], def: 1, lab: ['banaan', 'bananen']}),
+  F('appel', 'Appel', '1 stuk', 80, 0.4, 19, 0.2, 0, 'oltd', 'fruit', {unit: ['stuk', 'stuks'], def: 1, lab: ['appel', 'appels']}),
+  F('sinaasappel', 'Sinaasappel', '1 stuk', 70, 1.3, 15, 0.2, 0, 'oltd', 'fruit', {unit: ['stuk', 'stuks'], def: 1, lab: ['sinaasappel', 'sinaasappels']}),
+  F('mandarijn', 'Mandarijn', '1 stuk', 35, 0.6, 8, 0.2, 0, 'oltd', 'fruit', {unit: ['stuk', 'stuks'], def: 1, lab: ['mandarijn', 'mandarijnen']}),
+  F('blauwe_bessen', 'Blauwe bessen', '100 g', 57, 0.7, 12, 0.3, 0, 'ot', 'fruit'),
+  F('aardbeien', 'Aardbeien', '100 g', 33, 0.7, 6, 0.3, 0, 'otd', 'fruit'),
+  F('druiven', 'Druiven', '100 g', 70, 0.7, 16, 0.2, 0, 'lt', 'fruit'),
+  // rijst, pasta, aardappelen
+  F('rijst', 'Rijst', '75 g droog', 270, 5.5, 58, 0.5, 0, 'd', 'hoofd'),
+  F('pasta', 'Pasta', '85 g droog', 300, 10, 60, 1.5, 0, 'ld', 'hoofd'),
+  F('noedels', 'Noedels', '75 g droog', 270, 8, 55, 1.5, 0, 'ld', 'hoofd'),
+  F('couscous', 'Couscous', '75 g droog', 270, 9, 55, 1.5, 0, 'ld', 'hoofd'),
+  F('aardappelen', 'Aardappelen', '200 g gekookt', 150, 4, 32, 0.2, 0, 'd', 'aardappel'),
+  F('krieltjes', 'Gebakken krieltjes', '200 g', 260, 4, 36, 10, 0, 'd', 'aardappel', {s: 'gebakken krieltjes'}),
+  // vlees, vis, vega
+  F('kipfilet', 'Kipfilet', '100 g', 110, 23, 0, 1.5, 0, 'ld', 'eiwit', {s: 'kip'}),
+  F('kipdij', 'Kipdijfilet', '100 g', 160, 19, 0, 9, 0, 'd', 'eiwit', {s: 'kipdij'}),
+  F('gehakt', 'Gehakt', '100 g', 220, 19, 0, 16, 0, 'd', 'eiwit', {dv: 'rund', var: [V('rund', 'rund', 'rundergehakt', 220, 19, 0, 16), V('halfom', 'half-om-half', 'gehakt', 240, 18, 0, 19), V('kip', 'kip', 'kipgehakt', 145, 19, 0, 7.5)]}),
+  F('gehaktbal', 'Gehaktbal', '1 stuk (80 g)', 200, 14, 3, 15, 0, 'd', 'eiwit'),
+  F('zalm', 'Zalm', '100 g', 200, 20, 0, 13, 0, 'ld', 'eiwit'),
+  F('witvis', 'Witvis (kabeljauw)', '100 g', 80, 18, 0, 0.7, 0, 'd', 'eiwit', {s: 'witvis'}),
+  F('tonijn', 'Tonijn uit blik', '1 blikje (110 g)', 110, 25, 0, 1, 0, 'ld', 'eiwit', {s: 'tonijn'}),
+  F('tofu', 'Tofu', '100 g', 120, 12, 2, 7, 0, 'ld', 'eiwit'),
+  F('kidneybonen', 'Bonen (kidney of zwart)', '100 g', 105, 7, 14, 0.5, 0, 'ld', 'eiwit', {s: 'bonen'}),
+  F('vegaburger', 'Vegaburger', '1 stuk (75 g)', 160, 12, 8, 8, 0, 'ld', 'eiwit'),
+  // groente en salade
+  F('groente', 'Groente (gekookt)', '200 g', 55, 3, 7, 0.5, 200, 'ld', 'groente', {s: 'groente'}),
+  F('wokgroente', 'Wokgroente', '200 g', 60, 3, 8, 0.5, 200, 'd', 'groente'),
+  F('broccoli', 'Broccoli', '200 g', 70, 6, 6, 0.8, 200, 'd', 'groente'),
+  F('rauwkost', 'Salade of rauwkost', '100 g', 20, 1, 3, 0.2, 100, 'ld', 'salade', {s: 'rauwkost'}),
+  F('soep', 'Groentesoep', '250 ml', 90, 4, 12, 2.5, 80, 'ld', 'soep'),
+  // sauzen en extra's
+  F('olie', 'Olie of boter (bakken)', '1 eetlepel (10 g)', 90, 0, 0, 10, 0, '', 'saus', {s: 'bakolie'}),
+  F('tomatensaus', 'Tomatensaus', '100 g', 60, 1.5, 9, 1.5, 30, '', 'saus'),
+  F('pesto', 'Pesto', '1 eetlepel (15 g)', 75, 1, 1, 7.5, 0, '', 'saus'),
+  F('roomsaus', 'Roomsaus', '75 ml', 150, 1.5, 4, 14, 0, '', 'saus'),
+  F('geraspte_kaas', 'Geraspte kaas', '20 g', 80, 5, 0, 6.5, 0, '', 'saus'),
+  F('jus', 'Jus', '2 eetlepels', 20, 0.3, 1.5, 1.5, 0, '', 'saus'),
+  F('appelmoes', 'Appelmoes', '100 g', 75, 0.2, 18, 0, 0, '', 'saus'),
+  F('sojasaus', 'Sojasaus', '1 eetlepel', 10, 1, 1, 0, 0, '', 'saus'),
+  F('satesaus', 'Satésaus', '2 eetlepels (30 g)', 105, 3, 6, 8, 0, '', 'saus'),
+  F('mayonaise', 'Mayonaise', '1 eetlepel (15 g)', 105, 0.2, 0.5, 11.5, 0, '', 'saus'),
+  F('fritessaus', 'Fritessaus', '1 portie (25 g)', 75, 0.2, 2.5, 7, 0, '', 'saus'),
+  F('ketchup', 'Ketchup', '1 eetlepel (15 g)', 15, 0.2, 3.5, 0, 0, '', 'saus'),
+  F('curry', 'Curry (saus)', '1 eetlepel (15 g)', 20, 0.2, 4.5, 0, 0, '', 'saus', {s: 'curry'}),
+  F('knoflooksaus', 'Knoflooksaus', '2 eetlepels (30 g)', 120, 0.3, 3, 12, 0, '', 'saus'),
+  F('salsa', 'Salsa', '2 eetlepels (30 g)', 10, 0.4, 2, 0.1, 15, '', 'saus'),
+  F('dressing', 'Dressing', '1 eetlepel (15 ml)', 50, 0.1, 2, 4.5, 0, '', 'saus'),
+  // in koffie en thee
+  F('melk_scheut', 'Melk (scheutje)', '20 ml', 9, 0.7, 1, 0.3, 0, '', 'koffie_extra', {s: 'melk', dv: 'halfvol', var: [V('mager', 'mager', 'magere melk', 7, 0.7, 1, 0), V('halfvol', 'halfvol', 'halfvolle melk', 9, 0.7, 1, 0.3), V('vol', 'vol', 'volle melk', 13, 0.7, 1, 0.7), V('haver', 'haver', 'havermelk', 9, 0.2, 1.3, 0.3)]}),
+  F('koffiemelk', 'Koffiemelk (cupje)', '7,5 ml', 10, 0.3, 0.7, 0.6, 0, '', 'koffie_extra', {s: 'koffiemelk'}),
+  F('suiker', 'Suiker', '1 klontje (5 g)', 20, 0, 5, 0, 0, '', 'koffie_extra', {unit: ['klontje', 'klontjes'], def: 1}),
+  F('zoetje', 'Zoetje', '1 stuk', 0, 0, 0, 0, 0, '', 'koffie_extra'),
+  F('eiwitpoeder', 'Eiwitpoeder', '30 g', 115, 23, 2, 1.5, 0, '', 'koffie_extra'),
+  // drinken
+  F('water', 'Water', '1 glas', 0, 0, 0, 0, 0, '', 'drank', {unit: ['glas', 'glazen'], def: 1, lab: ['glas water', 'glazen water']}),
+  F('koffie', 'Koffie', '1 kop', 2, 0.1, 0, 0, 0, '', 'koffie', {unit: ['kop', 'koppen'], def: 1, lab: ['kop koffie', 'koppen koffie']}),
+  F('thee', 'Thee', '1 kop', 0, 0, 0, 0, 0, '', 'thee', {unit: ['kop', 'koppen'], def: 1, lab: ['kop thee', 'koppen thee']}),
+  F('cappuccino', 'Cappuccino', '1 kop', 70, 4, 6, 3.5, 0, '', 'koffie', {unit: ['kop', 'koppen'], def: 1, lab: ['cappuccino', 'cappuccino’s'], dv: 'koe', var: [V('koe', 'koemelk', 'cappuccino', 70, 4, 6, 3.5), V('haver', 'havermelk', 'havercappuccino', 60, 1, 7, 2.5)]}),
+  F('melk', 'Melk', '1 glas (200 ml)', 92, 7, 9.5, 3, 0, '', 'drank', {unit: ['glas', 'glazen'], def: 1, lab: ['glas melk', 'glazen melk'], dv: 'halfvol', var: [V('mager', 'mager', 'magere melk', 70, 7, 9.5, 0.2), V('halfvol', 'halfvol', 'halfvolle melk', 92, 7, 9.5, 3), V('vol', 'vol', 'volle melk', 128, 6.5, 9, 7), V('haver', 'haver', 'havermelk', 90, 1.4, 13, 3), V('soja', 'soja', 'sojamelk', 80, 6.5, 5, 3.5)]}),
+  F('chocomel', 'Chocolademelk', '1 glas (200 ml)', 150, 7, 22, 3.5, 0, '', 'drank', {unit: ['glas', 'glazen'], def: 1, lab: ['glas chocolademelk', 'glazen chocolademelk']}),
+  F('jus_orange', 'Sinaasappelsap', '1 glas (200 ml)', 90, 1.4, 20, 0.2, 0, '', 'drank', {unit: ['glas', 'glazen'], def: 1, lab: ['glas sinaasappelsap', 'glazen sinaasappelsap']}),
+  F('appelsap', 'Appelsap', '1 glas (200 ml)', 90, 0.2, 21, 0, 0, '', 'drank', {unit: ['glas', 'glazen'], def: 1, lab: ['glas appelsap', 'glazen appelsap']}),
+  F('smoothie', 'Smoothie', '250 ml', 130, 1.5, 28, 0.5, 0, '', 'drank'),
+  F('eiwitshake', 'Eiwitshake', '30 g poeder', 115, 23, 2, 1.5, 0, 't', 'drank', {dv: 'water', var: [V('water', 'met water', 'eiwitshake met water', 115, 23, 2, 1.5), V('melk', 'met melk', 'eiwitshake met halfvolle melk', 255, 33, 16, 7.5)]}),
+  F('cola', 'Cola', '1 blikje (330 ml)', 140, 0, 35, 0, 0, '', 'drank', {unit: ['blikje', 'blikjes'], def: 1, lab: ['blikje cola', 'blikjes cola'], dv: 'gewoon', var: [V('gewoon', 'gewoon', 'cola', 140, 0, 35, 0), V('zero', 'zero', 'cola zero', 1, 0, 0, 0)]}),
+  F('frisdrank', 'Frisdrank (sinas en zo)', '1 blikje (330 ml)', 140, 0, 34, 0, 0, '', 'drank', {s: 'frisdrank', unit: ['blikje', 'blikjes'], def: 1, lab: ['blikje frisdrank', 'blikjes frisdrank']}),
+  F('energiedrank', 'Energiedrank', '1 blikje (250 ml)', 115, 0, 27, 0, 0, '', 'drank', {unit: ['blikje', 'blikjes'], def: 1, lab: ['blikje energiedrank', 'blikjes energiedrank'], dv: 'gewoon', var: [V('gewoon', 'gewoon', 'energiedrank', 115, 0, 27, 0), V('suikervrij', 'suikervrij', 'suikervrije energiedrank', 8, 0, 1, 0)]}),
+  F('sportdrank', 'Sportdrank', '500 ml', 120, 0, 30, 0, 0, '', 'drank'),
+  F('bier', 'Bier', '1 glas (250 ml)', 105, 1, 8, 0, 0, '', 'drank', {unit: ['glas', 'glazen'], def: 1, lab: ['glas bier', 'glazen bier'], dv: 'pils', var: [V('pils', 'pils', 'bier', 105, 1, 8, 0), V('nul', '0.0', 'alcoholvrij bier', 55, 1, 12, 0)]}),
+  F('wijn', 'Wijn', '1 glas (125 ml)', 100, 0.1, 3, 0, 0, '', 'drank', {unit: ['glas', 'glazen'], def: 1, lab: ['glas wijn', 'glazen wijn']}),
+  // tussendoortjes
+  F('noten', 'Noten, ongezouten', '1 handje (25 g)', 160, 5, 4, 14, 0, 't', 'snack', {s: 'noten'}),
+  F('eiwitreep', 'Eiwitreep', '1 reep (55 g)', 200, 20, 18, 7, 0, 't', 'snack'),
+  F('mueslireep', 'Mueslireep', '1 reep (25 g)', 100, 1.5, 17, 3, 0, 't', 'snack'),
+  F('ontbijtkoek', 'Ontbijtkoek', '1 plak (25 g)', 80, 0.8, 18, 0.5, 0, 'ot', 'snack', {unit: ['plak', 'plakken'], def: 1, lab: ['plak ontbijtkoek', 'plakken ontbijtkoek']}),
+  F('koekje', 'Koekje', '1 stuk', 45, 0.6, 6.5, 2, 0, 't', 'snack', {unit: ['stuk', 'stuks'], def: 2, lab: ['koekje', 'koekjes']}),
+  F('stroopwafel', 'Stroopwafel', '1 stuk', 130, 1, 19, 5.5, 0, 't', 'snack', {unit: ['stuk', 'stuks'], def: 1, lab: ['stroopwafel', 'stroopwafels']}),
+  F('chocola', 'Chocolade', '25 g', 135, 2, 14, 8, 0, 't', 'snack'),
+  F('chips', 'Chips', '1 zakje (40 g)', 210, 2.5, 21, 13, 0, 't', 'snack'),
+  // snackbar en pizza
+  F('patat', 'Patat', 'middel (150 g)', 450, 5, 55, 22, 0, 'ld', 'patat'),
+  F('frikandel', 'Frikandel', '1 stuk', 200, 9, 6, 16, 0, 'ldt', 'snackbar'),
+  F('kroket', 'Kroket', '1 stuk', 230, 6, 18, 15, 0, 'ldt', 'snackbar'),
+  F('kipnuggets', 'Kipnuggets', '6 stuks', 280, 14, 16, 17, 0, 'ld', 'snackbar'),
+  F('hamburger', 'Hamburger', '1 stuk', 300, 15, 30, 13, 0, 'ld', 'snackbar'),
+  F('pizza', 'Pizza margherita', 'hele (350 g)', 850, 35, 105, 30, 50, 'ld', 'snackbar'),
+  F('kapsalon', 'Kapsalon', '1 bak', 1100, 50, 70, 70, 50, 'ld', 'snackbar'),
 ];
+const BYID = Object.fromEntries(CAT.map(x => [x.id, x]));
+const CATNAMES = [['brood', 'Brood'], ['granen', 'Ontbijtgranen'], ['pap', 'Pap'], ['zuivel', 'Yoghurt en kwark'], ['fruit', 'Fruit'],
+  ['hoofd', 'Rijst, pasta en noedels'], ['aardappel', 'Aardappelen'], ['eiwit', 'Vlees, vis, ei en vega'], ['groente', 'Groente'], ['salade', 'Salade'], ['soep', 'Soep'],
+  ['wrap', 'Wraps'], ['snack', 'Tussendoortjes'], ['patat', 'Snackbar en pizza'], ['snackbar', 'Snackbar en pizza'], ['beleg', 'Beleg'], ['saus', 'Sauzen en extra’s'],
+  ['koffie_extra', 'In koffie en thee'], ['koffie', 'Koffie en thee'], ['thee', 'Koffie en thee'], ['drank', 'Drinken']];
+// wat past erbij: per product (id) of per soort (c)
+const ADD = {
+  brood: [['Erbij op je brood?', ['kaas48', 'pindakaas', 'kipfilet_beleg', 'ham', 'ei', 'smeerkaas', 'huttenkase', 'jam', 'hagelslag', 'appelstroop', 'chocopasta', 'honing', 'filet', 'avocado', 'tomaat_komk', 'kaas30']], ['Smeren?', ['boter']]],
+  wrap: [['In je wrap?', ['kipfilet', 'gehakt', 'kidneybonen', 'tonijn', 'rauwkost', 'tomaat_komk', 'avocado', 'geraspte_kaas']], ['Saus?', ['knoflooksaus', 'salsa', 'mayonaise']]],
+  granen: [['Waarmee?', ['yoghurt', 'kwark', 'skyr', 'melk']], ['Erbij?', ['banaan', 'blauwe_bessen', 'aardbeien', 'appel', 'noten', 'honing']]],
+  pap: [['Gekookt met?', ['melk']], ['Erbij?', ['banaan', 'blauwe_bessen', 'pindakaas', 'honing', 'kwark', 'eiwitpoeder', 'noten']]],
+  zuivel: [['Erover?', ['cruesli', 'muesli', 'granola', 'banaan', 'blauwe_bessen', 'aardbeien', 'honing', 'noten']]],
+  koffie: [['In je koffie?', ['melk_scheut', 'koffiemelk', 'suiker', 'zoetje']]],
+  cappuccino: [['Erbij?', ['suiker', 'zoetje']]],
+  thee: [['In je thee?', ['suiker', 'honing', 'melk_scheut']]],
+  pasta: [['Saus?', ['tomatensaus', 'pesto', 'roomsaus']], ['Erbij?', ['gehakt', 'kipfilet', 'tonijn', 'zalm', 'tofu']], ['Groente en extra?', ['groente', 'broccoli', 'geraspte_kaas', 'olie']]],
+  hoofd: [['Erbij?', ['kipfilet', 'kipdij', 'gehakt', 'zalm', 'tofu', 'kidneybonen', 'ei']], ['Groente?', ['wokgroente', 'groente', 'broccoli', 'rauwkost']], ['Saus en extra?', ['sojasaus', 'satesaus', 'olie']]],
+  aardappel: [['Erbij?', ['kipfilet', 'gehaktbal', 'gehakt', 'zalm', 'witvis', 'vegaburger', 'ei']], ['Groente?', ['groente', 'broccoli', 'rauwkost']], ['Saus en extra?', ['jus', 'appelmoes', 'mayonaise', 'olie']]],
+  eiwit: [['Erbij?', ['rijst', 'pasta', 'aardappelen', 'krieltjes', 'wrap']], ['Groente?', ['groente', 'broccoli', 'wokgroente', 'rauwkost']], ['Extra?', ['olie', 'satesaus', 'jus']]],
+  ei: [['Erbij?', ['brood_volkoren', 'tomaat_komk', 'kaas48', 'ham']], ['Bakken in?', ['olie']]],
+  salade: [['Erbij?', ['kipfilet', 'tonijn', 'ei', 'geraspte_kaas', 'kidneybonen']], ['Dressing?', ['dressing', 'olie']]],
+  patat: [['Saus?', ['fritessaus', 'mayonaise', 'ketchup', 'curry']], ['Erbij?', ['frikandel', 'kroket', 'kipnuggets']]],
+};
 // [naam, MET] – Compendium of Physical Activities, afgerond
 const SPORTS = [
   ['Voetbaltraining', 7], ['Voetbal (wedstrijd)', 10], ['Hockey', 7.8], ['Krachttraining', 5],
@@ -774,7 +903,7 @@ function viewToday() {
   if (r?.low) h += `<div class="note"><b>Je tank is te leeg gebleven</b>Je zit onder je minimum van ${fmt(t.floor)} kcal. Met jouw trainingen is dat te weinig om sterk en blessurevrij te blijven. Tank nog wat bij, het liefst eiwit en koolhydraten. Onder dit minimum verdien je geen brandstofpunten.</div>`;
   h += `<div class="actions">
     <button class="btn primary" data-a="aiMeal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Maaltijd via AI (foto of tekst)</button>
-    <button class="btn" data-a="quick">Snelkeuze</button>
+    <button class="btn" data-a="quick">Samenstellen</button>
     <button class="btn" data-a="barcode">Barcode</button>
     <button class="btn ghost" data-a="manual">Zelf invullen</button>
     <button class="btn ghost" data-a="pasteAny">Plak AI-antwoord</button>
@@ -1131,51 +1260,151 @@ function addItems(items, moment, src) {
   touch(k);
 }
 
-/* --- snelkeuze --- */
-function quickList(q, moment) {
-  // Zonder zoekterm: alleen wat bij dit moment past. Met zoekterm: alles, zodat restjes pasta bij het ontbijt ook kunnen.
-  moment = moment || chipVal(sheet, 'moment') || defaultMoment();
-  const code = moment[0], ql = q.trim().toLowerCase(), match = s => !ql || s.toLowerCase().includes(ql);
-  const recent = [], seen = new Set();
-  const keys = Object.keys(S.days).sort().reverse();
-  outer: for (const k of keys) for (const m of S.days[k].meals.slice().reverse()) {
-    const nm = m.name.toLowerCase();
-    if (seen.has(nm) || (!ql && m.moment !== moment)) continue;
-    seen.add(nm); recent.push(m);
-    if (recent.length >= 12) break outer;
-  }
-  quickRecent = recent;
-  const row = (it, kind, i) => `<li><button class="item" data-a="quickPick" data-kind="${kind}" data-i="${i}"><span class="n">${esc(it.name)}</span><span class="k">${fmt(it.kcal)}</span><span class="s">${esc(it.portion || '')}</span><span class="e">${fmt(it.eiwit)} g eiwit</span></button></li>`;
-  let h = '';
-  const fav = S.favorites.map((f, i) => [f, i]).filter(([f]) => match(f.name));
-  if (fav.length) h += `<div class="moment"><b>Favorieten</b></div><ul class="list">${fav.map(([f, i]) => row(f, 'fav', i)).join('')}</ul>`;
-  const rec = recent.map((r, i) => [r, i]).filter(([r]) => match(r.name));
-  if (rec.length && !ql) h += `<div class="moment"><b>Recent bij ${MOMLABEL[moment].toLowerCase()}</b></div><ul class="list">${rec.map(([r, i]) => row(r, 'rec', i)).join('')}</ul>`;
-  const base = FOODS.map((f, i) => [{name: f[0], portion: f[1], kcal: f[2], eiwit: f[3]}, i, f[7]]).filter(([f, , t]) => ql ? match(f.name) : t.includes(code));
-  if (base.length) h += `<div class="moment"><b>${ql ? 'Basis' : 'Past bij ' + MOMLABEL[moment].toLowerCase()}</b><span>richtwaarden</span></div><ul class="list">${base.map(([f, i]) => row(f, 'base', i)).join('')}</ul>`;
-  if (!ql) h += `<p class="muted small" style="margin-top:10px">Iets anders gegeten? Zoek hierboven, dan zie je alle producten.</p>`;
-  return h || '<p class="empty">Niets gevonden. Probeer Zelf invullen of Maaltijd via AI.</p>';
+/* --- samenstellen: je bord --- */
+let CB = null;
+const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
+const fq = q => { const w = Math.floor(q), half = q - w >= 0.25; return (w || '') + (half ? '½' : '') || '0'; };
+const zero = () => ({kcal: 0, eiwit: 0, kh: 0, vet: 0, groente: 0});
+const addV = (t, v) => { for (const k in t) t[k] += v[k] || 0; return t; };
+function nut(it, vr) {
+  const v = it.var ? (it.var.find(x => x.k === vr) || it.var.find(x => x.k === it.dv) || it.var[0]) : null;
+  return v ? {kcal: v.kcal, e: v.e, kh: v.kh, v: v.v, g: it.g, s: v.s, l: v.l} : {kcal: it.kcal, e: it.e, kh: it.kh, v: it.v, g: it.g, s: it.s};
 }
-let quickRecent = [];
-function openQuick() {
-  const mom = defaultMoment();
-  openSheet('Snelkeuze', `<div class="stack"><div>${momentChips(mom)}</div><input type="search" id="qsearch" placeholder="Zoek, bijvoorbeeld kwark of pasta" autocomplete="off"><div id="qpick"></div><div id="qlist">${quickList('', mom)}</div></div>`, root => {
-    $('#qsearch', root).addEventListener('input', e => { $('#qlist').innerHTML = quickList(e.target.value); });
+function partVals(id, q, vr, mult) {
+  const n = nut(BYID[id], vr), f = q * mult;
+  return {kcal: n.kcal * f, eiwit: n.e * f, kh: n.kh * f, vet: n.v * f, groente: n.g * f};
+}
+function lineVals(L) {
+  if (L.fixed) { const f = L.fixed; return {kcal: f.kcal * L.q, eiwit: f.eiwit * L.q, kh: (f.kh || 0) * L.q, vet: (f.vet || 0) * L.q, groente: (f.groente || 0) * L.q}; }
+  const main = BYID[L.id], t = partVals(L.id, L.q, L.vr, 1);
+  for (const a of L.adds) addV(t, partVals(a.id, a.q, a.vr, BYID[a.id].pu && main.unit ? L.q : 1));
+  return t;
+}
+function lineName(L) { // "2 volkoren boterhammen met kaas en jam", "Koffie met halfvolle melk"
+  if (L.fixed) return L.q === 1 ? L.fixed.name : `${fq(L.q)}× ${L.fixed.name}`;
+  const it = BYID[L.id], n = nut(it, L.vr);
+  let main = it.unit
+    ? `${fq(L.q)} ${L.q === 1 ? (it.lab || it.unit)[0] : (it.lab || it.unit)[1]}${it.var ? ` (${n.l})` : ''}`
+    : cap(it.var ? n.s : it.n) + (L.q !== 1 ? ` (${fq(L.q)} ${L.q > 1 ? 'porties' : 'portie'})` : '');
+  const adds = L.adds.map(a => { const ai = BYID[a.id], s = nut(ai, a.vr).s; return a.q === 1 ? s : ai.unit ? `${fq(a.q)} ${ai.unit[1]} ${s}` : `${fq(a.q)}× ${s}`; });
+  if (!adds.length) return main;
+  return `${main} met ${adds.length > 1 ? adds.slice(0, -1).join(', ') + ' en ' + adds[adds.length - 1] : adds[0]}`;
+}
+function linePortion(L) {
+  if (L.fixed) return L.fixed.portion || '';
+  const it = BYID[L.id];
+  return it.unit ? `${fq(L.q)} ${L.q === 1 ? it.unit[0] : it.unit[1]}` : L.q === 1 ? it.p : `${fq(L.q)} × ${it.p}`;
+}
+const qtyLabel = (it, q, isAdd) => it.unit ? `${fq(q)} ${q === 1 ? it.unit[0] : it.unit[1]}` : isAdd ? `${fq(q)}×` : `${fq(q)} ${q > 1 ? 'porties' : 'portie'}`;
+const stepper = (act, li, ai, label) => `<span class="step"><button type="button" data-a="${act}" data-l="${li}" data-ai="${ai}" data-d="-1" aria-label="Minder">−</button><span>${label}</span><button type="button" data-a="${act}" data-l="${li}" data-ai="${ai}" data-d="1" aria-label="Meer">+</button></span>`;
+const varChips = (li, ai, it, vr) => `<div class="chips vchips">${it.var.map(v => `<button type="button" class="chip sm" data-a="cbVar" data-l="${li}" data-ai="${ai}" data-v="${v.k}" aria-pressed="${(vr || it.dv) === v.k}">${esc(v.l)}</button>`).join('')}</div>`;
+
+function openComposer() {
+  CB = {moment: defaultMoment(), lines: [], active: null, drinks: false, n: 0};
+  openSheet('Samenstellen', `<div class="stack"><div>${momentChips(CB.moment)}</div><div id="cbBoard"></div><div id="cbSugg"></div>
+    <input type="search" id="cbSearch" placeholder="Zoek, bijvoorbeeld kwark of pasta" autocomplete="off"><div id="cbList"></div></div>`, root => {
+    $('#cbSearch', root).addEventListener('input', cbRenderList);
+    cbRender();
   });
 }
-function quickItem(kind, i) {
-  if (kind === 'fav') return {...S.favorites[i]};
-  if (kind === 'rec') { const r = quickRecent[i]; return {name: r.name, portion: r.portion, kcal: r.kcal, eiwit: r.eiwit, kh: r.kh, vet: r.vet, groente: r.groente}; }
-  const f = FOODS[i];
-  return {name: f[0], portion: f[1], kcal: f[2], eiwit: f[3], kh: f[4], vet: f[5], groente: f[6]};
+function cbRender() { cbRenderBoard(); cbRenderSugg(); cbRenderList(); }
+function cbRenderBoard() {
+  const el = $('#cbBoard');
+  if (!el) return;
+  if (!CB.lines.length) { el.innerHTML = `<div class="board empty"><b style="font-weight:600">Je bord is nog leeg</b><span class="muted small">Kies hieronder wat je at. Daarna zie je wat er logisch bij hoort, zoals beleg bij brood of melk in je koffie.</span></div>`; return; }
+  const tot = CB.lines.reduce((t, L) => addV(t, lineVals(L)), zero());
+  let h = `<div class="board"><div class="sec-h" style="margin-bottom:2px"><h3>Je bord</h3><span class="num">${fmt(tot.kcal)} kcal, ${fmt(tot.eiwit)} g eiwit</span></div>`;
+  CB.lines.forEach((L, li) => {
+    const it = L.fixed ? null : BYID[L.id];
+    h += `<div class="bl ${CB.active === L.uid ? 'act' : ''}"><div class="bl-main"><button type="button" class="bl-name" data-a="cbActive" data-l="${li}">${esc(L.fixed ? L.fixed.name : it.n)}</button>${stepper('cbQty', li, -1, L.fixed ? `${fq(L.q)}×` : qtyLabel(it, L.q, false))}<span class="k">${fmt(partValsMain(L))}</span></div>`;
+    if (it?.var) h += varChips(li, -1, it, L.vr);
+    (L.adds || []).forEach((a, ai) => {
+      const at = BYID[a.id], per = at.pu && it.unit && L.q > 1;
+      h += `<div class="bl-add"><span>${esc(cap(at.var ? at.n.replace(/ \(.*\)$/, '') : at.s))}${per ? `<br><span class="muted small">op ${L.q} ${it.unit[1]}</span>` : ''}</span>${stepper('cbAddQty', li, ai, qtyLabel(at, a.q, true))}<span class="k">${fmt(partVals(a.id, a.q, a.vr, at.pu && it.unit ? L.q : 1).kcal)}</span></div>`;
+      if (at.var) h += `<div style="padding-left:14px">${varChips(li, ai, at, a.vr)}</div>`;
+    });
+    h += '</div>';
+  });
+  h += `<button class="btn primary" data-a="cbCommit" style="width:100%;margin-top:10px">Bord toevoegen aan ${MOMLABEL[CB.moment].toLowerCase()}</button></div>`;
+  el.innerHTML = h;
 }
-let quickSel = null;
-function showQuickPick(kind, i) {
-  quickSel = quickItem(kind, i); quickSel.kind = kind;
-  $('#qpick').innerHTML = `<div class="panel"><b style="font-weight:600">${esc(quickSel.name)}</b> <span class="muted small">${esc(quickSel.portion || '')}</span>
-    <div class="muted small" style="margin:8px 0 6px">Hoeveel porties?</div>${chips('mult', [[0.5, '½'], [1, '1'], [1.5, '1½'], [2, '2'], [3, '3']], 1)}
-    <div class="row" style="margin-top:10px"><button class="btn primary" data-a="quickAdd" style="flex:1">Toevoegen</button></div></div>`;
-  $('#qpick').scrollIntoView({behavior: 'smooth', block: 'nearest'});
+const partValsMain = L => L.fixed ? L.fixed.kcal * L.q : partVals(L.id, L.q, L.vr, 1).kcal;
+function cbRenderSugg() {
+  const el = $('#cbSugg');
+  if (!el) return;
+  const L = CB.lines.find(x => x.uid === CB.active);
+  let h = '';
+  if (L && !L.fixed) {
+    const it = BYID[L.id], groups = ADD[it.id] || ADD[it.c] || [];
+    for (const [t, ids] of groups) {
+      h += `<div><div class="muted small" style="margin-bottom:6px">${esc(t)}</div><div class="chips">${ids.filter(id => BYID[id] && id !== it.id).map(id => `<button type="button" class="chip" data-a="cbToggleAdd" data-id="${id}" aria-pressed="${L.adds.some(a => a.id === id)}">${esc(cap(BYID[id].var ? BYID[id].n.replace(/ \(.*\)$/, '') : BYID[id].s))}</button>`).join('')}</div></div>`;
+    }
+  }
+  h += `<div><button type="button" class="btn small" data-a="cbDrinks" aria-expanded="${CB.drinks}">${CB.drinks ? 'Drinken verbergen' : 'Drinken erbij'}</button></div>`;
+  if (CB.drinks) h += `<div class="chips">${CAT.filter(x => ['drank', 'koffie', 'thee'].includes(x.c)).map(x => `<button type="button" class="chip" data-a="cbAdd" data-id="${x.id}">${esc(x.n)}</button>`).join('')}</div>`;
+  el.innerHTML = `<div class="stack">${h}</div>`;
+}
+function cbRecent() { // laatst gegeten bij dit moment, ook eerder samengestelde borden
+  const out = [], seen = new Set();
+  for (const k of Object.keys(S.days).sort().reverse()) {
+    for (const m of S.days[k].meals.slice().reverse()) {
+      if (m.moment !== CB.moment) continue;
+      const key = m.name.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key); out.push(m);
+      if (out.length >= 8) return out;
+    }
+  }
+  return out;
+}
+function cbRenderList() {
+  const el = $('#cbList');
+  if (!el) return;
+  const q = ($('#cbSearch')?.value || '').trim().toLowerCase(), code = CB.moment[0];
+  const match = s => s.toLowerCase().includes(q);
+  let h = '';
+  CB.recent = cbRecent().filter(m => !q || match(m.name));
+  CB.favs = S.favorites.filter(f => !q || match(f.name));
+  const fixedRow = (f, kind, i) => `<button type="button" class="pk" data-a="cbAddFixed" data-kind="${kind}" data-i="${i}"><span>${esc(f.name)}</span><small>${fmt(f.kcal)} kcal</small></button>`;
+  if (CB.favs.length) h += `<div class="moment"><b>Favorieten</b></div><div class="pick">${CB.favs.map((f, i) => fixedRow(f, 'fav', i)).join('')}</div>`;
+  if (CB.recent.length) h += `<div class="moment"><b>Recent bij ${MOMLABEL[CB.moment].toLowerCase()}</b></div><div class="pick">${CB.recent.map((f, i) => fixedRow(f, 'rec', i)).join('')}</div>`;
+  const items = q ? CAT.filter(x => match(x.n) || match(x.s)) : CAT.filter(x => x.m.includes(code));
+  const seenCat = new Set();
+  const late = CB.moment === 'diner' || CB.moment === 'lunch' ? ['zuivel', 'fruit'] : [];
+  const order = [...CATNAMES.filter(([c]) => !late.includes(c)), ...CATNAMES.filter(([c]) => late.includes(c))];
+  for (const [c, label] of order) {
+    const group = items.filter(x => x.c === c);
+    if (!group.length) continue;
+    const head = seenCat.has(label) ? '' : `<div class="moment"><b>${label}</b><span>richtwaarden</span></div>`;
+    seenCat.add(label);
+    h += `${head}<div class="pick">${group.map(x => `<button type="button" class="pk" data-a="cbAdd" data-id="${x.id}"><span>${esc(x.n)}</span><small>${fmt(nut(x).kcal)} kcal per ${x.unit ? x.unit[0] : esc(x.p)}</small></button>`).join('')}</div>`;
+  }
+  if (!q) h += `<p class="muted small" style="margin-top:10px">Iets anders? Zoek hierboven, dan zie je alle producten, ook beleg en sauzen apart.</p>`;
+  el.innerHTML = h || '<p class="empty">Niets gevonden. Probeer Zelf invullen of Maaltijd via AI.</p>';
+}
+function cbAdd(id) {
+  const it = BYID[id];
+  const L = {uid: ++CB.n, id, q: it.def || 1, vr: it.dv, adds: []};
+  CB.lines.push(L); CB.active = L.uid;
+  const s = $('#cbSearch'); if (s) s.value = '';
+  cbRender();
+  $('#sheetIn').scrollTo({top: 0, behavior: 'smooth'});
+}
+function cbStep(L, it, d, isAdd) { // telbare dingen per 1, porties per ½
+  const step = it && it.unit ? 1 : 0.5, min = step;
+  return Math.max(min - step, Math.round((L.q + d * step) * 2) / 2);
+}
+function cbCommit() {
+  if (!CB.lines.length) return toast('Je bord is nog leeg');
+  const items = CB.lines.map(L => {
+    const v = lineVals(L);
+    return {name: lineName(L), portion: linePortion(L), kcal: Math.round(v.kcal), eiwit: Math.round(v.eiwit * 10) / 10, kh: Math.round(v.kh), vet: Math.round(v.vet), groente: Math.round(v.groente),
+      parts: L.fixed ? null : {id: L.id, q: L.q, vr: L.vr, adds: L.adds.map(a => ({...a}))}};
+  });
+  const kcal = items.reduce((a, x) => a + x.kcal, 0), mom = CB.moment;
+  addItems(items, mom, 'quick');
+  closeSheet(); render();
+  toast(`${MOMLABEL[mom]} toegevoegd, ${fmt(kcal)} kcal`);
 }
 
 /* --- barcode (Open Food Facts) --- */
@@ -1245,7 +1474,7 @@ function saveMealForm(id) {
   if (!v('name') || !v('kcal')) { const e = $('#mfErr'); e.textContent = 'Vul minstens in wat je at en hoeveel kcal.'; e.hidden = false; return; }
   const it = {name: v('name'), portion: v('portion'), kcal: Math.round(nn('kcal')), eiwit: nn('eiwit'), kh: nn('kh'), vet: nn('vet'), groente: nn('groente')};
   const moment = chipVal(f, 'moment') || defaultMoment(), k = S.ui.date, d = day(k, true);
-  if (id) { const m = d.meals.find(x => x.id === id); Object.assign(m, it, {moment}); } else d.meals.push({...it, id: uid(), moment, src: 'manual'});
+  if (id) { const m = d.meals.find(x => x.id === id); Object.assign(m, it, {moment, parts: null}); } else d.meals.push({...it, id: uid(), moment, src: 'manual'});
   setFav(it, $('[name=fav]', f).checked);
   touch(k); closeSheet(); render(); toast(id ? 'Opgeslagen' : 'Toegevoegd');
 }
@@ -1300,7 +1529,7 @@ const ACT = {
   nextDay: () => { if (S.ui.date < todayKey()) { S.ui.date = addDays(S.ui.date, 1); render(); } },
   closeSheet: () => closeSheet(),
   chip: b => { const g = b.closest('[data-chips]'); $$('.chip', g).forEach(c => c.setAttribute('aria-pressed', c === b)); const n = g.dataset.chips;
-    if (n === 'moment' && $('#qlist')) { $('#qlist').innerHTML = quickList($('#qsearch').value, b.dataset.v); $('#qpick').innerHTML = ''; }
+    if (n === 'moment' && $('#cbList') && CB) { CB.moment = b.dataset.v; cbRenderBoard(); cbRenderList(); }
     if (n === 'range') { S.ui.range = b.dataset.v === 'alles' ? 'alles' : +b.dataset.v; save(); weightChart($('#wchart')); }
     if (['mdays', 'mstart', 'msnacks', 'mcook', 'mbudget'].includes(n)) { const key = {mdays: 'days', mstart: 'start', msnacks: 'snacks', mcook: 'cook', mbudget: 'budget'}[n]; const v = b.dataset.v; S.profile.menu[key] = isNaN(+v) ? v : +v; save(); $('#mprompt').textContent = menuPrompt(); } },
   multi: b => { b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true');
@@ -1312,11 +1541,32 @@ const ACT = {
   clipTo: async b => { const t = await readClip(); if (t == null) return toast('Plakken mag niet automatisch. Houd het tekstvak ingedrukt en kies Plakken.'); $('#' + b.dataset.t).value = t; if (b.dataset.t === 'aiPaste') processMealPaste(); },
   readMeal: () => processMealPaste(),
   addPending: () => { const mom = chipVal(sheet, 'moment') || defaultMoment(); $$('[data-pv]', sheet).forEach(inp => { pending.items[+inp.dataset.i][inp.dataset.pv] = toNum(inp.value); }); addItems(pending.items, mom, 'ai'); pending = null; closeSheet(); render(); toast('Maaltijd toegevoegd'); },
-  quick: () => openQuick(),
-  quickPick: b => showQuickPick(b.dataset.kind, +b.dataset.i),
-  quickAdd: () => { const mult = +chipVal(sheet, 'mult') || 1, mom = chipVal(sheet, 'moment') || defaultMoment(), q = quickSel;
-    const it = {name: q.name, portion: mult === 1 ? q.portion : `${String(mult).replace('.', ',')} × ${q.portion}`, kcal: Math.round(q.kcal * mult), eiwit: Math.round(q.eiwit * mult * 10) / 10, kh: Math.round((q.kh || 0) * mult), vet: Math.round((q.vet || 0) * mult), groente: Math.round((q.groente || 0) * mult)};
-    addItems([it], mom, 'quick'); closeSheet(); render(); toast(`${q.name} toegevoegd`); },
+  quick: () => openComposer(),
+  cbAdd: b => cbAdd(b.dataset.id),
+  cbAddFixed: b => {
+    const src = b.dataset.kind === 'fav' ? CB.favs[+b.dataset.i] : CB.recent[+b.dataset.i];
+    if (!src) return;
+    const L = src.parts && BYID[src.parts.id]
+      ? {uid: ++CB.n, id: src.parts.id, q: src.parts.q, vr: src.parts.vr, adds: (src.parts.adds || []).filter(a => BYID[a.id]).map(a => ({...a}))}
+      : {uid: ++CB.n, q: 1, adds: [], fixed: {name: src.name, portion: src.portion, kcal: +src.kcal || 0, eiwit: +src.eiwit || 0, kh: +src.kh || 0, vet: +src.vet || 0, groente: +src.groente || 0}};
+    CB.lines.push(L); CB.active = L.uid;
+    const s = $('#cbSearch'); if (s) s.value = '';
+    cbRender(); $('#sheetIn').scrollTo({top: 0, behavior: 'smooth'});
+  },
+  cbActive: b => { CB.active = CB.lines[+b.dataset.l].uid; cbRenderBoard(); cbRenderSugg(); },
+  cbQty: b => { const li = +b.dataset.l, L = CB.lines[li], nq = cbStep(L, L.fixed ? null : BYID[L.id], +b.dataset.d);
+    if (nq <= 0) { CB.lines.splice(li, 1); if (CB.active === L.uid) CB.active = CB.lines.length ? CB.lines[CB.lines.length - 1].uid : null; } else L.q = nq;
+    cbRenderBoard(); cbRenderSugg(); },
+  cbAddQty: b => { const L = CB.lines[+b.dataset.l], ai = +b.dataset.ai, a = L.adds[ai], nq = cbStep(a, BYID[a.id], +b.dataset.d);
+    if (nq <= 0) L.adds.splice(ai, 1); else a.q = nq;
+    cbRenderBoard(); cbRenderSugg(); },
+  cbVar: b => { const L = CB.lines[+b.dataset.l], ai = +b.dataset.ai; (ai < 0 ? L : L.adds[ai]).vr = b.dataset.v; cbRenderBoard(); },
+  cbToggleAdd: b => { const L = CB.lines.find(x => x.uid === CB.active); if (!L) return;
+    const i = L.adds.findIndex(a => a.id === b.dataset.id);
+    if (i >= 0) L.adds.splice(i, 1); else { const it = BYID[b.dataset.id]; L.adds.push({id: it.id, q: it.def || 1, vr: it.dv}); }
+    cbRenderBoard(); cbRenderSugg(); },
+  cbDrinks: () => { CB.drinks = !CB.drinks; cbRenderSugg(); },
+  cbCommit: () => cbCommit(),
   barcode: () => openBarcode(),
   scan: () => startScan(),
   lookup: () => lookup(),

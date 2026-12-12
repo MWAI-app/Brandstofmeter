@@ -7,6 +7,7 @@ Voedings- en energietracker voor jonge sporters die rustig willen afvallen. Eén
 ## Wat het doet
 
 - **Maaltijd via AI zonder account of API-key:** de app kopieert een opdracht, je plakt die met een foto in een gratis AI-app (ChatGPT, Gemini, Copilot, Le Chat) en plakt het JSON-antwoord terug.
+- **Maaltijd samenstellen:** kies brood en je krijgt beleg voorgesteld (dat rekent mee per sneetje), kies koffie en je krijgt melk of suiker, kies cruesli en je krijgt yoghurt, kwark of melk met de soort (mager, halfvol, vol). Met de knop Drinken zet je er drinken bij. Alles komt eerst op een bord en gaat dan in één keer naar je ontbijt, lunch, diner of tussendoortje.
 - **Weekmenu's** afgestemd op trainings- en rustdagen, met boodschappenlijst.
 - **Barcode** via Open Food Facts (camera-scan in Chrome op Android, overtypen elders).
 - **Echt verbruik:** na een paar weken rekent de app je werkelijke verbruik terug uit wat je at en je gewichtstrend, en past je doel daarop aan.
