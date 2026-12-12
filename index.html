@@ -220,6 +220,10 @@ table.t th{color:var(--ink2);font-weight:500}
 .pk{display:grid;align-content:start;text-align:left;gap:2px;background:var(--card2);border:1px solid transparent;border-radius:10px;padding:8px 10px;min-height:54px}
 .pk small{color:var(--ink2);font-size:.76rem;line-height:1.2}
 .pk:active{border-color:var(--paper)}
+.prow{border-top:1px solid var(--rule);padding:12px 0;display:grid;gap:8px}
+.prow .top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.chip.own{border-color:rgba(0,168,136,.75)}
+.pk.own{border-color:rgba(0,168,136,.45)}
 #toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--paper);color:var(--navy);padding:10px 16px;border-radius:12px;font-weight:500;box-shadow:0 8px 24px rgba(0,0,0,.4);opacity:0;pointer-events:none;transition:opacity .2s;z-index:50;max-width:90vw;text-align:center}
 #toast.show{opacity:1}
 video.scan{width:100%;border-radius:12px;background:#000;max-height:260px;object-fit:cover}
@@ -449,7 +453,7 @@ const HEAT = ['#1E3360', '#2B4A85', '#3B64A8', '#5A86C8', '#8CB0E2', '#D3E3F8'];
 
 /* ---------- state ---------- */
 function blank() {
-  return {v: 1, profile: null, days: {}, favorites: [], menu: null, menuCount: 0, predictions: {},
+  return {v: 1, profile: null, days: {}, favorites: [], products: [], menu: null, menuCount: 0, predictions: {},
     ui: {tab: 'vandaag', date: todayKey(), range: 28, menuDay: 0, builder: false}};
 }
 let S;
@@ -789,6 +793,11 @@ function parseAI(text) {
   if (Array.isArray(o)) o = {items: o};
   if (o.maaltijd && typeof o.maaltijd === 'object') o = o.maaltijd;
   if (o.weekmenu && typeof o.weekmenu === 'object') o = o.weekmenu;
+  if (o.type === 'product' || o.per100) {
+    const pc = o.per100 || {};
+    return {type: 'product', naam: String(o.naam || o.name || 'Product'), merk: String(o.merk || o.brand || ''), c: String(o.soort || '').toLowerCase(),
+      k: toNum(pick(pc, ['kcal', 'calorieen', 'energie'])), e: toNum(pick(pc, ['eiwit', 'protein'])), kh: toNum(pick(pc, ['kh', 'koolhydraten', 'carbs'])), v: toNum(pick(pc, ['vet', 'fat'])), g: toNum(o.portie_g ?? o.portie)};
+  }
   const dagen = o.dagen || o.days || o.menu;
   if (o.type === 'weekmenu' || Array.isArray(dagen)) {
     if (!Array.isArray(dagen) || !dagen.length) throw new Error('Dit menu bevat geen dagen.');
@@ -824,7 +833,7 @@ async function readClip() { try { return await navigator.clipboard.readText(); }
 
 /* ---------- UI helpers ---------- */
 let toastT;
-function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2600); }
+function toast(msg) { const t = $('#toast'), host = sheet.open ? sheet : document.body; if (t.parentNode !== host) host.appendChild(t); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2600); }
 const sheet = $('#sheet');
 let sheetLocked = false;
 function openSheet(title, html, mount, locked = false) {
@@ -1165,6 +1174,9 @@ function viewAthlete() {
   h += `<section class="sec"><div class="sec-h"><h2>Profiel en doelen</h2><button class="btn small" data-a="editProfile">Aanpassen</button></div><div class="panel small">
     <p>${p.age} jaar, ${p.height} cm, startgewicht ${fmt(p.weight, 1)} kg${p.goal ? ', doel ' + fmt(p.goal, 1) + ' kg' : ''}</p>
     <p class="muted">Tempo ${fmt(p.tempo, 2)}% per week, eiwit ${fmt(p.prot, 1)} g per kg, trainingsdagen ${p.train.slice().sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map(i => DAG[i]).join(', ') || 'geen'}</p></div></section>`;
+  const np = (S.products || []).length;
+  h += `<section class="sec"><div class="sec-h"><h2>Mijn producten</h2><span class="muted">${np}</span></div><p class="muted small">Producten die je scant staan in Samenstellen bij het juiste moment, en bovenaan in de suggesties.</p>
+    <div class="row" style="margin-top:8px"><button class="btn small" data-a="shopScan">Boodschappen scannen</button>${np ? '<button class="btn small ghost" data-a="prodManage">Bekijken en aanpassen</button>' : ''}</div></section>`;
   h += `<section class="sec"><div class="sec-h"><h2>Gegevens</h2></div><p class="muted small">Alles staat alleen op dit apparaat. Op een iPhone wist Safari de gegevens van websites die je 7 dagen niet opent. Zet de app daarom op je beginscherm en maak af en toe een back-up.</p>
     <div class="row" style="margin-top:8px"><button class="btn small" data-a="export">Back-up downloaden</button><button class="btn small" data-a="import">Back-up terugzetten</button><button class="btn small ghost" data-a="demo">Voorbeelddata</button><button class="btn small danger" data-a="wipe">Alles wissen</button></div>
     <input type="file" id="importFile" accept="application/json,.json" hidden></section>`;
@@ -1240,6 +1252,7 @@ function processMealPaste() {
   if (!txt.trim()) return;
   try {
     const r = parseAI(txt);
+    if (r.type === 'product') { err.textContent = 'Dit is een productetiket. Bewaar het via Boodschappen scannen.'; err.hidden = false; return; }
     if (r.type === 'menu') { saveMenu(r); closeSheet(); S.ui.tab = 'menu'; save(); render(); toast('Dit was een menu. Ik heb het ingeladen onder Menu.'); return; }
     pending = r;
     showPreview();
@@ -1260,6 +1273,221 @@ function addItems(items, moment, src) {
   touch(k);
 }
 
+/* --- mijn producten: boodschappen scannen --- */
+// Gescande producten krijgen automatisch een soort (uit de Open Food Facts-categorieën, anders uit de naam).
+// De soort bepaalt bij welk moment ze verschijnen en in welke suggesties ze meedoen.
+const CATLIST = [['brood', 'Brood'], ['wrap', 'Wraps'], ['beleg', 'Beleg'], ['granen', 'Ontbijtgranen'], ['pap', 'Pap en havermout'], ['zuivel', 'Yoghurt en kwark'],
+  ['fruit', 'Fruit'], ['hoofd', 'Rijst, pasta, noedels'], ['aardappel', 'Aardappelen'], ['eiwit', 'Vlees, vis, ei, vega'], ['groente', 'Groente'], ['soep', 'Soep'],
+  ['saus', 'Sauzen en extra’s'], ['koffie', 'Koffie'], ['thee', 'Thee'], ['drank', 'Drinken'], ['snack', 'Tussendoortjes'], ['snackbar', 'Snackbar en pizza'],
+  ['maaltijd', 'Kant-en-klaar'], ['overig', 'Overig']];
+const CAT_M = {brood: 'olt', wrap: 'ld', beleg: 'olt', granen: 'ot', pap: 'ot', zuivel: 'otd', fruit: 'oltd', hoofd: 'ld', aardappel: 'd', eiwit: 'ld', groente: 'ld',
+  soep: 'ld', saus: 'ld', koffie: 'olt', thee: 'oltd', drank: 'oldt', snack: 't', snackbar: 'ld', maaltijd: 'ld', overig: 'oldt'};
+const CAT_PORTION = {brood: 35, wrap: 60, beleg: 20, granen: 50, pap: 50, zuivel: 150, fruit: 120, hoofd: 75, aardappel: 200, eiwit: 100, groente: 200, soep: 250,
+  saus: 30, koffie: 150, thee: 200, drank: 250, snack: 30, snackbar: 150, maaltijd: 400, overig: 100};
+const isMl = c => ['drank', 'koffie', 'thee', 'soep'].includes(c);
+// exacte Open Food Facts-categorieën, in volgorde van voorrang
+const CAT_RULES = [
+  ['koffie', ['en:coffees', 'en:ground-coffees', 'en:coffee-beans', 'en:instant-coffees', 'en:coffee-capsules', 'en:coffee-pods']],
+  ['thee', ['en:teas', 'en:green-teas', 'en:black-teas', 'en:herbal-teas', 'en:tea-bags']],
+  ['drank', ['en:beverages', 'en:waters', 'en:sodas', 'en:juices', 'en:fruit-juices', 'en:milks', 'en:plant-based-milks', 'en:energy-drinks', 'en:soft-drinks', 'en:beers', 'en:wines', 'en:iced-teas', 'en:carbonated-drinks', 'en:dairy-drinks']],
+  ['granen', ['en:breakfast-cereals', 'en:mueslis', 'en:granolas', 'en:cornflakes', 'en:crunchy-cereals', 'en:extruded-cereals']],
+  ['pap', ['en:oat-flakes', 'en:rolled-oats', 'en:porridges', 'en:oatmeals']],
+  ['wrap', ['en:wraps', 'en:tortillas', 'en:flatbreads']],
+  ['brood', ['en:breads', 'en:sliced-breads', 'en:crispbreads', 'en:rusks', 'en:rice-cakes', 'en:puffed-rice-cakes', 'en:buns', 'en:sandwich-breads', 'en:viennoiseries', 'en:crackers']],
+  ['beleg', ['en:cheeses', 'en:sliced-cheeses', 'en:spreads', 'en:sweet-spreads', 'en:salted-spreads', 'en:nut-butters', 'en:peanut-butters', 'en:jams', 'en:honeys', 'en:hazelnut-spreads', 'en:chocolate-spreads', 'en:hams', 'en:cold-cuts', 'en:sliced-meats', 'en:sandwich-spreads', 'en:margarines', 'en:butters', 'en:sprinkles', 'en:chocolate-sprinkles']],
+  ['zuivel', ['en:yogurts', 'en:quarks', 'en:fromage-frais', 'en:skyrs', 'en:dairy-desserts', 'en:puddings', 'en:custards']],
+  ['hoofd', ['en:pastas', 'en:dry-pastas', 'en:fresh-pastas', 'en:rices', 'en:noodles', 'en:couscous']],
+  ['snack', ['en:biscuits', 'en:cookies', 'en:chips', 'en:crisps', 'en:chocolates', 'en:candies', 'en:confectioneries', 'en:cereal-bars', 'en:protein-bars', 'en:nuts', 'en:cakes', 'en:snacks', 'en:sweet-snacks', 'en:salty-snacks']],
+  ['aardappel', ['en:potatoes', 'en:fries', 'en:frozen-fries', 'en:potato-preparations']],
+  ['saus', ['en:sauces', 'en:pasta-sauces', 'en:condiments', 'en:mayonnaises', 'en:ketchup', 'en:dressings', 'en:salad-dressings', 'en:pestos']],
+  ['eiwit', ['en:meats', 'en:poultries', 'en:chickens', 'en:fishes', 'en:seafood', 'en:eggs', 'en:tofu', 'en:meat-analogues', 'en:legumes', 'en:beans', 'en:tunas', 'en:canned-tunas']],
+  ['soep', ['en:soups']],
+  ['groente', ['en:vegetables', 'en:frozen-vegetables', 'en:canned-vegetables', 'en:salads']],
+  ['fruit', ['en:fruits', 'en:fresh-fruits', 'en:berries', 'en:bananas', 'en:apples']],
+  ['snackbar', ['en:pizzas']],
+  ['maaltijd', ['en:meals', 'en:prepared-meals', 'en:frozen-ready-meals']],
+];
+// terugval op de (Nederlandse) productnaam
+const NAME_RULES = [
+  ['koffie', /koffie|espresso|coffee/], ['thee', /\bthee\b/], ['granen', /cruesli|muesli|granola|cornflakes|krokante/], ['pap', /havermout|\bpap\b/],
+  ['wrap', /wrap|tortilla/], ['brood', /brood|beschuit|cracker|rijstwafel|knäckebröd|bolletje|croissant|krentenbol/],
+  ['beleg', /kaas|jam\b|hagelslag|honing|chocopasta|\bham\b|kipfilet|smeerkaas|boter|halvarine|appelstroop|filet americain/],
+  ['zuivel', /yoghurt|kwark|skyr|\bvla\b|pudding/], ['drank', /melk\b|drink|sap\b|juice|cola|limonade|water|bier|frisdrank|energy/],
+  ['hoofd', /pasta|spaghetti|penne|macaroni|fusilli|rijst|noedel|couscous/], ['snack', /chips|koek|reep|chocola|noten|snoep|\bdrop\b/],
+  ['aardappel', /aardappel|friet|patat|kriel/], ['saus', /saus|mayo|ketchup|dressing|pesto/], ['soep', /soep/],
+  ['eiwit', /\bkip|gehakt|\bvis\b|zalm|tonijn|tofu|bonen|eieren|burger/], ['groente', /groente|\bsla\b|spinazie|broccoli|wortel|paprika/],
+  ['fruit', /appel|banaan|bessen|aardbei|druif|fruit/], ['snackbar', /pizza|frikandel|kroket/],
+];
+function guessCat(tags, name) {
+  const set = new Set(tags || []);
+  for (const [c, list] of CAT_RULES) if (list.some(t => set.has(t))) return c;
+  const n = String(name || '').toLowerCase();
+  for (const [c, re] of NAME_RULES) if (re.test(n)) return c;
+  return 'overig';
+}
+function offToProduct(code, p) {
+  const n = p.nutriments || {}, name = String(p.product_name_nl || p.product_name || '').trim();
+  const k100 = n['energy-kcal_100g'] ?? (n.energy_100g != null ? n.energy_100g / 4.184 : null);
+  if (k100 == null || !name) return {missing: true, ean: code, n: name};
+  const c = guessCat(p.categories_tags, name), sq = +p.serving_quantity, okServing = sq >= 5 && sq <= 1000;
+  return {id: 'p' + code, ean: code, n: name.slice(0, 60), b: String(p.brands || '').split(',')[0].trim().slice(0, 30), c,
+    g: okServing ? Math.round(sq) : CAT_PORTION[c], pt: okServing && p.serving_size ? String(p.serving_size).slice(0, 30) : '',
+    k100: +k100, e100: +n.proteins_100g || 0, kh100: +n.carbohydrates_100g || 0, v100: +n.fat_100g || 0, added: todayKey(), src: 'off'};
+}
+async function offFetch(code) {
+  const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,product_name_nl,brands,nutriments,serving_size,serving_quantity,categories_tags`);
+  if (!r.ok && r.status !== 404) throw new Error('net');
+  const j = await r.json();
+  if (!j.product || j.status === 0) return null;
+  return offToProduct(code, j.product);
+}
+let OWN = {};
+const itm = id => BYID[id] || OWN[id];
+function ownItem(p) {
+  const f = p.g / 100, short = p.n.toLowerCase().replace(/\s+/g, ' ');
+  const o = {s: short, own: true, brand: p.b};
+  if (p.c === 'brood') {
+    const slice = /snee|slice/i.test(p.pt) || p.g <= 45;
+    Object.assign(o, slice ? {unit: ['sneetje', 'sneetjes'], def: 2, lab: [`sneetje ${short}`, `sneetjes ${short}`]} : {unit: ['stuk', 'stuks'], def: 1, lab: [short, short]});
+  }
+  if (p.c === 'beleg') o.pu = true;
+  return F(p.id, p.n, p.pt || `${p.g} ${isMl(p.c) ? 'ml' : 'g'}`, Math.round(p.k100 * f), Math.round(p.e100 * f * 10) / 10, Math.round(p.kh100 * f),
+    Math.round(p.v100 * f * 10) / 10, p.c === 'groente' ? p.g : 0, CAT_M[p.c] || 'oldt', p.c, o);
+}
+function syncOwn() { OWN = {}; for (const p of S.products || []) OWN[p.id] = ownItem(p); }
+function upsertProduct(p) { // bestaand product niet overschrijven: daar kunnen correcties in zitten
+  S.products = S.products || [];
+  if (S.products.some(x => x.ean && x.ean === p.ean)) return false;
+  S.products.unshift(p); save(); syncOwn(); return true;
+}
+function prodRow(p, extra = '') {
+  const it = OWN[p.id];
+  if (!it) return '';
+  return `<div class="prow"><div class="top"><div><b style="font-weight:600">${esc(p.n)}</b>${p.b ? `<br><span class="muted small">${esc(p.b)}</span>` : ''}</div><span class="num" style="text-align:right;white-space:nowrap">${fmt(it.kcal)} kcal<br><span class="muted small" style="font-family:var(--sans)">${fmt(it.e)} g eiwit</span></span></div>
+    <div class="grid2"><label class="f">Soort<select data-ch="pcat" data-id="${p.id}">${CATLIST.map(([c, l]) => `<option value="${c}" ${c === p.c ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    <label class="f">Portie<div class="unit"><input type="number" inputmode="numeric" min="1" max="2000" data-ch="pg" data-id="${p.id}" value="${p.g}"><span>${isMl(p.c) ? 'ml' : 'g'}</span></div></label></div>${extra}</div>`;
+}
+
+/* scansessie */
+let scanList = [];
+function openShopScan(keep) {
+  if (!keep) scanList = [];
+  stopScan();
+  const can = 'BarcodeDetector' in window && navigator.mediaDevices?.getUserMedia;
+  openSheet('Boodschappen scannen', `<div class="stack">
+    <p class="muted small">Scan je producten na elkaar. Ze komen in Mijn producten en daarna in Samenstellen, bij het juiste moment en in de suggesties.</p>
+    ${can ? '<video class="scan" id="scanVideo" playsinline muted></video><div class="row hidden" id="shopCamRow"><button class="btn" data-a="shopScanStart">Camera opnieuw starten</button></div>' : '<p class="muted small">Je browser kan niet met de camera scannen. Typ de cijfers onder de streepjescode over.</p>'}
+    <div class="row"><input type="text" inputmode="numeric" id="shopEan" placeholder="Of typ de barcode" style="flex:1" autocomplete="off"><button class="btn" data-a="shopLookup">Zoek</button></div>
+    <div id="shopList"></div>
+    <button class="btn primary" data-a="shopDone">Klaar</button></div>`, root => {
+    $('#shopEan', root).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ACT.shopLookup(); } });
+    renderShopList();
+    if (can) startShopScan();
+  });
+}
+async function startShopScan() {
+  const v = $('#scanVideo');
+  if (!v) return;
+  try {
+    const det = new BarcodeDetector({formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e']});
+    scanStream = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'environment'}});
+    v.srcObject = scanStream; await v.play();
+    $('#shopCamRow')?.classList.add('hidden');
+    let last = '', lastT = 0;
+    const loop = async () => {
+      if (!scanStream) return;
+      try {
+        const c = await det.detect(v);
+        if (c.length) { const code = c[0].rawValue, now = Date.now(); if (code !== last || now - lastT > 4000) { last = code; lastT = now; shopAdd(code); } }
+      } catch (e) { /* volgende frame */ }
+      scanTimer = setTimeout(loop, 200);
+    };
+    loop();
+  } catch (e) { $('#shopCamRow')?.classList.remove('hidden'); toast('Camera starten lukte niet. Typ de code over.'); }
+}
+async function shopAdd(raw) {
+  const code = String(raw).replace(/\D/g, '');
+  if (code.length < 8) return toast('Een barcode heeft 8 of 13 cijfers');
+  const dup = scanList.find(r => r.code === code);
+  if (dup) { scanList = [dup, ...scanList.filter(r => r !== dup)]; renderShopList(); const p = (S.products || []).find(x => x.id === dup.pid); toast(`Al gescand${p ? ': ' + p.n : ''}`); return; }
+  const known = (S.products || []).find(p => p.ean === code);
+  const row = {code, state: known ? 'known' : 'busy', pid: known?.id};
+  scanList.unshift(row);
+  try { navigator.vibrate?.(60); } catch (e) { /* niet elk toestel */ }
+  renderShopList();
+  if (known) return;
+  try {
+    const p = await offFetch(code);
+    if (!p || p.missing) { row.state = 'missing'; row.name = p?.n || ''; }
+    else { upsertProduct(p); row.state = 'new'; row.pid = p.id; }
+  } catch (e) { row.state = 'error'; }
+  renderShopList();
+}
+function renderShopList() {
+  const el = $('#shopList');
+  if (!el) return;
+  if (!scanList.length) { el.innerHTML = '<p class="empty">Nog niets gescand. Houd de streepjescode rustig voor de camera.</p>'; return; }
+  const n = scanList.filter(r => r.state === 'new').length;
+  el.innerHTML = `<div class="sec-h" style="margin-bottom:4px"><h3>Gescand</h3><span class="muted small">${n} nieuw</span></div>` + scanList.map(r => {
+    const p = r.pid && (S.products || []).find(x => x.id === r.pid);
+    if (r.state === 'busy') return `<div class="prow"><span class="muted">Zoeken naar ${r.code}…</span></div>`;
+    if (r.state === 'error') return `<div class="prow"><span class="err">Geen verbinding met Open Food Facts.</span><div class="row"><button class="btn small" data-a="shopRetry" data-code="${r.code}">Opnieuw</button></div></div>`;
+    if (r.state === 'missing') return `<div class="prow"><div><b style="font-weight:600">${r.name ? esc(r.name) : 'Onbekend product'}</b><br><span class="muted small">${r.code} staat niet (compleet) in Open Food Facts</span></div><div class="row"><button class="btn small" data-a="shopLabel" data-code="${r.code}">Etiket via AI</button><button class="btn small ghost" data-a="shopManual" data-code="${r.code}">Zelf invullen</button></div></div>`;
+    return p ? prodRow(p, r.state === 'known' ? '<p class="muted small" style="margin:4px 0 0">Stond al in je lijst</p>' : '') : '';
+  }).join('');
+}
+function labelPrompt() {
+  return `Op de foto staat het etiket met voedingswaarden van een product. Lees de waarden per 100 g (of per 100 ml) af.
+Antwoord ALLEEN met één JSON-codeblok, zonder tekst ervoor of erna, in precies dit formaat:
+\`\`\`json
+{"type":"product","naam":"Volkoren crackers","merk":"","per100":{"kcal":0,"eiwit":0,"kh":0,"vet":0},"portie_g":0,"soort":"brood"}
+\`\`\`
+soort is een van: ${CATLIST.map(c => c[0]).join(', ')}.
+portie_g is de portie die op de verpakking staat, in gram of ml. Staat er geen portie, zet dan 0.`;
+}
+function openLabel(code) {
+  stopScan();
+  openSheet('Etiket via AI', `<div class="stack"><ol class="steps">
+    <li><div><b style="font-weight:600">Kopieer de opdracht</b><div class="row" style="margin-top:6px"><button class="btn primary" data-a="copyLabel">Kopieer opdracht</button></div><details class="prompt"><summary>Bekijk opdracht</summary><pre>${esc(labelPrompt())}</pre></details></div></li>
+    <li><div><b style="font-weight:600">Plak in je AI-app met een foto van het etiket</b>${appLinks()}</div></li>
+    <li><div><b style="font-weight:600">Plak het antwoord hier</b><textarea id="labelPaste" placeholder="Plak hier het antwoord van de AI"></textarea><div id="labelErr" class="err" hidden></div>
+      <div class="row" style="margin-top:8px"><button class="btn" data-a="clipTo" data-t="labelPaste">Plakken</button><button class="btn primary" data-a="labelSave" data-code="${code}">Opslaan</button><button class="btn ghost" data-a="shopBack">Terug</button></div></div></li>
+  </ol></div>`);
+}
+function openManualProduct(code) {
+  stopScan();
+  openSheet('Product invullen', `<div class="stack" id="mp">
+    <label class="f">Naam<input type="text" name="n" placeholder="Bijvoorbeeld volkoren crackers"></label>
+    <label class="f">Soort<select name="c"><option value="">Automatisch op naam</option>${CATLIST.map(([c, l]) => `<option value="${c}">${l}</option>`).join('')}</select></label>
+    <p class="muted small">Neem de waarden per 100 g over van de verpakking.</p>
+    <div class="grid2"><label class="f">kcal per 100 g<input type="number" inputmode="decimal" name="k"></label><label class="f">Eiwit per 100 g<input type="number" inputmode="decimal" name="e"></label></div>
+    <div class="grid2"><label class="f">Koolh. per 100 g<input type="number" inputmode="decimal" name="kh"></label><label class="f">Vet per 100 g<input type="number" inputmode="decimal" name="v"></label></div>
+    <label class="f">Portie in gram<input type="number" inputmode="numeric" name="g" placeholder="100"></label>
+    <div id="mpErr" class="err" hidden></div>
+    <div class="row"><button class="btn primary" data-a="manualProdSave" data-code="${code}" style="flex:1">Opslaan</button><button class="btn ghost" data-a="shopBack">Terug</button></div></div>`);
+}
+function saveOwnProduct(code, d) {
+  const c = CATLIST.some(x => x[0] === d.c) ? d.c : guessCat([], d.n);
+  const g = d.g >= 5 && d.g <= 1000 ? Math.round(d.g) : CAT_PORTION[c];
+  const p = {id: 'p' + (code || 'x' + uid()), ean: code || '', n: String(d.n).slice(0, 60), b: String(d.b || '').slice(0, 30), c, g, pt: '',
+    k100: d.k, e100: d.e || 0, kh100: d.kh || 0, v100: d.v || 0, added: todayKey(), src: d.src};
+  S.products = (S.products || []).filter(x => !(code && x.ean === code));
+  S.products.unshift(p); save(); syncOwn();
+  const row = scanList.find(r => r.code === code);
+  if (row) { row.state = 'new'; row.pid = p.id; }
+  return p;
+}
+function openProdManage() {
+  openSheet('Mijn producten', `<div class="stack"><div class="row"><button class="btn" data-a="shopScan">Boodschappen scannen</button></div><div id="prodList"></div></div>`, () => renderProdList());
+}
+function renderProdList() {
+  const el = $('#prodList');
+  if (!el) return;
+  const ps = S.products || [];
+  el.innerHTML = ps.length ? ps.map(p => prodRow(p, `<div class="row end" style="margin-top:6px"><button class="btn small danger" data-a="prodDel" data-id="${p.id}">Verwijderen</button></div>`)).join('')
+    : '<p class="empty">Nog geen producten. Scan je boodschappen, dan staan ze hier.</p>';
+}
+
 /* --- samenstellen: je bord --- */
 let CB = null;
 const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
@@ -1271,34 +1499,42 @@ function nut(it, vr) {
   return v ? {kcal: v.kcal, e: v.e, kh: v.kh, v: v.v, g: it.g, s: v.s, l: v.l} : {kcal: it.kcal, e: it.e, kh: it.kh, v: it.v, g: it.g, s: it.s};
 }
 function partVals(id, q, vr, mult) {
-  const n = nut(BYID[id], vr), f = q * mult;
+  const n = nut(itm(id), vr), f = q * mult;
   return {kcal: n.kcal * f, eiwit: n.e * f, kh: n.kh * f, vet: n.v * f, groente: n.g * f};
 }
 function lineVals(L) {
   if (L.fixed) { const f = L.fixed; return {kcal: f.kcal * L.q, eiwit: f.eiwit * L.q, kh: (f.kh || 0) * L.q, vet: (f.vet || 0) * L.q, groente: (f.groente || 0) * L.q}; }
-  const main = BYID[L.id], t = partVals(L.id, L.q, L.vr, 1);
-  for (const a of L.adds) addV(t, partVals(a.id, a.q, a.vr, BYID[a.id].pu && main.unit ? L.q : 1));
+  const main = itm(L.id), t = partVals(L.id, L.q, L.vr, 1);
+  for (const a of L.adds) addV(t, partVals(a.id, a.q, a.vr, itm(a.id).pu && main.unit ? L.q : 1));
   return t;
 }
 function lineName(L) { // "2 volkoren boterhammen met kaas en jam", "Koffie met halfvolle melk"
   if (L.fixed) return L.q === 1 ? L.fixed.name : `${fq(L.q)}× ${L.fixed.name}`;
-  const it = BYID[L.id], n = nut(it, L.vr);
+  const it = itm(L.id), n = nut(it, L.vr);
   let main = it.unit
     ? `${fq(L.q)} ${L.q === 1 ? (it.lab || it.unit)[0] : (it.lab || it.unit)[1]}${it.var ? ` (${n.l})` : ''}`
     : cap(it.var ? n.s : it.n) + (L.q !== 1 ? ` (${fq(L.q)} ${L.q > 1 ? 'porties' : 'portie'})` : '');
-  const adds = L.adds.map(a => { const ai = BYID[a.id], s = nut(ai, a.vr).s; return a.q === 1 ? s : ai.unit ? `${fq(a.q)} ${ai.unit[1]} ${s}` : `${fq(a.q)}× ${s}`; });
+  const adds = L.adds.map(a => { const ai = itm(a.id), s = nut(ai, a.vr).s; return a.q === 1 ? s : ai.unit ? `${fq(a.q)} ${ai.unit[1]} ${s}` : `${fq(a.q)}× ${s}`; });
   if (!adds.length) return main;
   return `${main} met ${adds.length > 1 ? adds.slice(0, -1).join(', ') + ' en ' + adds[adds.length - 1] : adds[0]}`;
 }
 function linePortion(L) {
   if (L.fixed) return L.fixed.portion || '';
-  const it = BYID[L.id];
+  const it = itm(L.id);
   return it.unit ? `${fq(L.q)} ${L.q === 1 ? it.unit[0] : it.unit[1]}` : L.q === 1 ? it.p : `${fq(L.q)} × ${it.p}`;
 }
 const qtyLabel = (it, q, isAdd) => it.unit ? `${fq(q)} ${q === 1 ? it.unit[0] : it.unit[1]}` : isAdd ? `${fq(q)}×` : `${fq(q)} ${q > 1 ? 'porties' : 'portie'}`;
 const stepper = (act, li, ai, label) => `<span class="step"><button type="button" data-a="${act}" data-l="${li}" data-ai="${ai}" data-d="-1" aria-label="Minder">−</button><span>${label}</span><button type="button" data-a="${act}" data-l="${li}" data-ai="${ai}" data-d="1" aria-label="Meer">+</button></span>`;
 const varChips = (li, ai, it, vr) => `<div class="chips vchips">${it.var.map(v => `<button type="button" class="chip sm" data-a="cbVar" data-l="${li}" data-ai="${ai}" data-v="${v.k}" aria-pressed="${(vr || it.dv) === v.k}">${esc(v.l)}</button>`).join('')}</div>`;
 
+function withOwn(ids, selfId) { // eigen producten van dezelfde soort komen vooraan in een suggestiegroep
+  const base = ids.filter(id => BYID[id] && id !== selfId), cnt = {};
+  base.forEach(id => { const c = BYID[id].c; cnt[c] = (cnt[c] || 0) + 1; });
+  const top = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0];
+  return [...Object.values(OWN).filter(x => x.c === top && x.id !== selfId).map(x => x.id), ...base];
+}
+function chipLabel(id) { const x = itm(id); if (x.own) return x.n.length > 26 ? x.n.slice(0, 25) + '…' : x.n; return cap(x.var ? x.n.replace(/ \(.*\)$/, '') : x.s); }
+const pkBtn = x => `<button type="button" class="pk ${x.own ? 'own' : ''}" data-a="cbAdd" data-id="${x.id}"><span>${esc(x.n)}</span><small>${x.brand ? esc(x.brand) + ', ' : ''}${fmt(nut(x).kcal)} kcal per ${x.unit ? x.unit[0] : esc(x.p)}</small></button>`;
 function openComposer() {
   CB = {moment: defaultMoment(), lines: [], active: null, drinks: false, n: 0};
   openSheet('Samenstellen', `<div class="stack"><div>${momentChips(CB.moment)}</div><div id="cbBoard"></div><div id="cbSugg"></div>
@@ -1311,16 +1547,16 @@ function cbRender() { cbRenderBoard(); cbRenderSugg(); cbRenderList(); }
 function cbRenderBoard() {
   const el = $('#cbBoard');
   if (!el) return;
-  if (!CB.lines.length) { el.innerHTML = `<div class="board empty"><b style="font-weight:600">Je bord is nog leeg</b><span class="muted small">Kies hieronder wat je at. Daarna zie je wat er logisch bij hoort, zoals beleg bij brood of melk in je koffie.</span></div>`; return; }
+  if (!CB.lines.length) { el.innerHTML = `<div class="board empty"><b style="font-weight:600">Je bord is nog leeg</b><span class="muted small">Kies hieronder wat je at. Daarna zie je wat er logisch bij hoort, zoals beleg bij brood of melk in je koffie.</span><div style="margin-top:6px"><button type="button" class="btn small" data-a="shopScan">Boodschappen scannen</button></div></div>`; return; }
   const tot = CB.lines.reduce((t, L) => addV(t, lineVals(L)), zero());
   let h = `<div class="board"><div class="sec-h" style="margin-bottom:2px"><h3>Je bord</h3><span class="num">${fmt(tot.kcal)} kcal, ${fmt(tot.eiwit)} g eiwit</span></div>`;
   CB.lines.forEach((L, li) => {
-    const it = L.fixed ? null : BYID[L.id];
+    const it = L.fixed ? null : itm(L.id);
     h += `<div class="bl ${CB.active === L.uid ? 'act' : ''}"><div class="bl-main"><button type="button" class="bl-name" data-a="cbActive" data-l="${li}">${esc(L.fixed ? L.fixed.name : it.n)}</button>${stepper('cbQty', li, -1, L.fixed ? `${fq(L.q)}×` : qtyLabel(it, L.q, false))}<span class="k">${fmt(partValsMain(L))}</span></div>`;
     if (it?.var) h += varChips(li, -1, it, L.vr);
     (L.adds || []).forEach((a, ai) => {
-      const at = BYID[a.id], per = at.pu && it.unit && L.q > 1;
-      h += `<div class="bl-add"><span>${esc(cap(at.var ? at.n.replace(/ \(.*\)$/, '') : at.s))}${per ? `<br><span class="muted small">op ${L.q} ${it.unit[1]}</span>` : ''}</span>${stepper('cbAddQty', li, ai, qtyLabel(at, a.q, true))}<span class="k">${fmt(partVals(a.id, a.q, a.vr, at.pu && it.unit ? L.q : 1).kcal)}</span></div>`;
+      const at = itm(a.id), per = at.pu && it.unit && L.q > 1;
+      h += `<div class="bl-add"><span>${esc(chipLabel(a.id))}${per ? `<br><span class="muted small">op ${L.q} ${it.unit[1]}</span>` : ''}</span>${stepper('cbAddQty', li, ai, qtyLabel(at, a.q, true))}<span class="k">${fmt(partVals(a.id, a.q, a.vr, at.pu && it.unit ? L.q : 1).kcal)}</span></div>`;
       if (at.var) h += `<div style="padding-left:14px">${varChips(li, ai, at, a.vr)}</div>`;
     });
     h += '</div>';
@@ -1335,9 +1571,9 @@ function cbRenderSugg() {
   const L = CB.lines.find(x => x.uid === CB.active);
   let h = '';
   if (L && !L.fixed) {
-    const it = BYID[L.id], groups = ADD[it.id] || ADD[it.c] || [];
+    const it = itm(L.id), groups = ADD[it.id] || ADD[it.c] || [];
     for (const [t, ids] of groups) {
-      h += `<div><div class="muted small" style="margin-bottom:6px">${esc(t)}</div><div class="chips">${ids.filter(id => BYID[id] && id !== it.id).map(id => `<button type="button" class="chip" data-a="cbToggleAdd" data-id="${id}" aria-pressed="${L.adds.some(a => a.id === id)}">${esc(cap(BYID[id].var ? BYID[id].n.replace(/ \(.*\)$/, '') : BYID[id].s))}</button>`).join('')}</div></div>`;
+      h += `<div><div class="muted small" style="margin-bottom:6px">${esc(t)}</div><div class="chips">${withOwn(ids, it.id).map(id => `<button type="button" class="chip ${itm(id).own ? 'own' : ''}" data-a="cbToggleAdd" data-id="${id}" aria-pressed="${L.adds.some(a => a.id === id)}">${esc(chipLabel(id))}</button>`).join('')}</div></div>`;
     }
   }
   h += `<div><button type="button" class="btn small" data-a="cbDrinks" aria-expanded="${CB.drinks}">${CB.drinks ? 'Drinken verbergen' : 'Drinken erbij'}</button></div>`;
@@ -1368,6 +1604,8 @@ function cbRenderList() {
   const fixedRow = (f, kind, i) => `<button type="button" class="pk" data-a="cbAddFixed" data-kind="${kind}" data-i="${i}"><span>${esc(f.name)}</span><small>${fmt(f.kcal)} kcal</small></button>`;
   if (CB.favs.length) h += `<div class="moment"><b>Favorieten</b></div><div class="pick">${CB.favs.map((f, i) => fixedRow(f, 'fav', i)).join('')}</div>`;
   if (CB.recent.length) h += `<div class="moment"><b>Recent bij ${MOMLABEL[CB.moment].toLowerCase()}</b></div><div class="pick">${CB.recent.map((f, i) => fixedRow(f, 'rec', i)).join('')}</div>`;
+  const own = Object.values(OWN).filter(x => q ? match(x.n) || match(x.brand || '') : x.m.includes(code));
+  if (own.length) h += `<div class="moment"><b>Mijn producten</b></div><div class="pick">${own.map(pkBtn).join('')}</div>`;
   const items = q ? CAT.filter(x => match(x.n) || match(x.s)) : CAT.filter(x => x.m.includes(code));
   const seenCat = new Set();
   const late = CB.moment === 'diner' || CB.moment === 'lunch' ? ['zuivel', 'fruit'] : [];
@@ -1377,13 +1615,13 @@ function cbRenderList() {
     if (!group.length) continue;
     const head = seenCat.has(label) ? '' : `<div class="moment"><b>${label}</b><span>richtwaarden</span></div>`;
     seenCat.add(label);
-    h += `${head}<div class="pick">${group.map(x => `<button type="button" class="pk" data-a="cbAdd" data-id="${x.id}"><span>${esc(x.n)}</span><small>${fmt(nut(x).kcal)} kcal per ${x.unit ? x.unit[0] : esc(x.p)}</small></button>`).join('')}</div>`;
+    h += `${head}<div class="pick">${group.map(pkBtn).join('')}</div>`;
   }
   if (!q) h += `<p class="muted small" style="margin-top:10px">Iets anders? Zoek hierboven, dan zie je alle producten, ook beleg en sauzen apart.</p>`;
   el.innerHTML = h || '<p class="empty">Niets gevonden. Probeer Zelf invullen of Maaltijd via AI.</p>';
 }
 function cbAdd(id) {
-  const it = BYID[id];
+  const it = itm(id);
   const L = {uid: ++CB.n, id, q: it.def || 1, vr: it.dv, adds: []};
   CB.lines.push(L); CB.active = L.uid;
   const s = $('#cbSearch'); if (s) s.value = '';
@@ -1436,19 +1674,16 @@ async function lookup() {
   if (code.length < 8) { res.innerHTML = '<p class="err">Een barcode heeft 8 of 13 cijfers.</p>'; return; }
   res.innerHTML = '<p class="muted">Zoeken in Open Food Facts…</p>';
   try {
-    const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,product_name_nl,brands,nutriments,serving_size,serving_quantity`);
-    if (!r.ok && r.status !== 404) throw new Error('net');
-    const j = await r.json();
-    if (!j.product || j.status === 0) { res.innerHTML = `<p class="err">Product ${code} staat niet in Open Food Facts. Gebruik Zelf invullen of de AI.</p>`; return; }
-    const p = j.product, n = p.nutriments || {};
-    const kcal100 = n['energy-kcal_100g'] ?? (n.energy_100g ? n.energy_100g / 4.184 : null);
-    if (kcal100 == null) { res.innerHTML = '<p class="err">Dit product heeft geen voedingswaarden in de database.</p>'; return; }
-    offProduct = {name: [p.product_name_nl || p.product_name, (p.brands || '').split(',')[0]].filter(Boolean).join(', ') || 'Product ' + code,
-      kcal100: +kcal100, eiwit100: +n.proteins_100g || 0, kh100: +n.carbohydrates_100g || 0, vet100: +n.fat_100g || 0, serving: +p.serving_quantity || 0, servingTxt: p.serving_size || ''};
+    const p = await offFetch(code);
+    if (!p) { res.innerHTML = `<p class="err">Product ${code} staat niet in Open Food Facts. Gebruik Zelf invullen of de AI.</p>`; return; }
+    if (p.missing) { res.innerHTML = '<p class="err">Dit product heeft geen voedingswaarden in de database.</p>'; return; }
+    const isNew = upsertProduct(p);
+    offProduct = {name: p.b ? `${p.n}, ${p.b}` : p.n, kcal100: p.k100, eiwit100: p.e100, kh100: p.kh100, vet100: p.v100, serving: p.pt ? p.g : 0, servingTxt: p.pt};
     res.innerHTML = `<div class="panel stack"><div><b style="font-weight:600">${esc(offProduct.name)}</b><br><span class="muted small">Per 100 g: ${fmt(offProduct.kcal100)} kcal, ${fmt(offProduct.eiwit100, 1)} g eiwit${offProduct.servingTxt ? '. Portie op verpakking: ' + esc(offProduct.servingTxt) : ''}</span></div>
       <label class="f">Hoeveel gram of ml?<div class="unit"><input type="number" inputmode="decimal" id="offG" value="${offProduct.serving || 100}"><span>g</span></div></label>
       <div class="muted small" id="offCalc"></div>
       <label class="switch"><span>Bewaar als favoriet</span><input type="checkbox" id="offFav"></label>
+      ${isNew ? '<p class="muted small" style="margin:0">Ook bewaard in Mijn producten, zodat je het voortaan in Samenstellen vindt.</p>' : ''}
       <button class="btn primary" data-a="offAdd">Toevoegen</button></div>`;
     const upd = () => { const g = +$('#offG').value || 0; $('#offCalc').textContent = `${fmt(offProduct.kcal100 * g / 100)} kcal, ${fmt(offProduct.eiwit100 * g / 100, 1)} g eiwit`; };
     $('#offG').addEventListener('input', upd); upd();
@@ -1546,27 +1781,47 @@ const ACT = {
   cbAddFixed: b => {
     const src = b.dataset.kind === 'fav' ? CB.favs[+b.dataset.i] : CB.recent[+b.dataset.i];
     if (!src) return;
-    const L = src.parts && BYID[src.parts.id]
-      ? {uid: ++CB.n, id: src.parts.id, q: src.parts.q, vr: src.parts.vr, adds: (src.parts.adds || []).filter(a => BYID[a.id]).map(a => ({...a}))}
+    const L = src.parts && itm(src.parts.id)
+      ? {uid: ++CB.n, id: src.parts.id, q: src.parts.q, vr: src.parts.vr, adds: (src.parts.adds || []).filter(a => itm(a.id)).map(a => ({...a}))}
       : {uid: ++CB.n, q: 1, adds: [], fixed: {name: src.name, portion: src.portion, kcal: +src.kcal || 0, eiwit: +src.eiwit || 0, kh: +src.kh || 0, vet: +src.vet || 0, groente: +src.groente || 0}};
     CB.lines.push(L); CB.active = L.uid;
     const s = $('#cbSearch'); if (s) s.value = '';
     cbRender(); $('#sheetIn').scrollTo({top: 0, behavior: 'smooth'});
   },
   cbActive: b => { CB.active = CB.lines[+b.dataset.l].uid; cbRenderBoard(); cbRenderSugg(); },
-  cbQty: b => { const li = +b.dataset.l, L = CB.lines[li], nq = cbStep(L, L.fixed ? null : BYID[L.id], +b.dataset.d);
+  cbQty: b => { const li = +b.dataset.l, L = CB.lines[li], nq = cbStep(L, L.fixed ? null : itm(L.id), +b.dataset.d);
     if (nq <= 0) { CB.lines.splice(li, 1); if (CB.active === L.uid) CB.active = CB.lines.length ? CB.lines[CB.lines.length - 1].uid : null; } else L.q = nq;
     cbRenderBoard(); cbRenderSugg(); },
-  cbAddQty: b => { const L = CB.lines[+b.dataset.l], ai = +b.dataset.ai, a = L.adds[ai], nq = cbStep(a, BYID[a.id], +b.dataset.d);
+  cbAddQty: b => { const L = CB.lines[+b.dataset.l], ai = +b.dataset.ai, a = L.adds[ai], nq = cbStep(a, itm(a.id), +b.dataset.d);
     if (nq <= 0) L.adds.splice(ai, 1); else a.q = nq;
     cbRenderBoard(); cbRenderSugg(); },
   cbVar: b => { const L = CB.lines[+b.dataset.l], ai = +b.dataset.ai; (ai < 0 ? L : L.adds[ai]).vr = b.dataset.v; cbRenderBoard(); },
   cbToggleAdd: b => { const L = CB.lines.find(x => x.uid === CB.active); if (!L) return;
     const i = L.adds.findIndex(a => a.id === b.dataset.id);
-    if (i >= 0) L.adds.splice(i, 1); else { const it = BYID[b.dataset.id]; L.adds.push({id: it.id, q: it.def || 1, vr: it.dv}); }
+    if (i >= 0) L.adds.splice(i, 1); else { const it = itm(b.dataset.id); L.adds.push({id: it.id, q: it.def || 1, vr: it.dv}); }
     cbRenderBoard(); cbRenderSugg(); },
   cbDrinks: () => { CB.drinks = !CB.drinks; cbRenderSugg(); },
   cbCommit: () => cbCommit(),
+  shopScan: () => openShopScan(false),
+  shopScanStart: () => startShopScan(),
+  shopLookup: () => { const i = $('#shopEan'); if (!i) return; const v = i.value; i.value = ''; shopAdd(v); },
+  shopRetry: b => { scanList = scanList.filter(r => r.code !== b.dataset.code); shopAdd(b.dataset.code); },
+  shopLabel: b => openLabel(b.dataset.code),
+  shopManual: b => openManualProduct(b.dataset.code),
+  shopBack: () => openShopScan(true),
+  shopDone: () => { const n = scanList.filter(r => r.state === 'new').length; closeSheet(); render(); toast(n ? `${n} ${n === 1 ? 'product' : 'producten'} toegevoegd aan Mijn producten` : 'Klaar'); },
+  copyLabel: async b => { const ok = await copyText(labelPrompt()); b.textContent = ok ? 'Gekopieerd' : 'Kopiëren lukte niet'; if (!ok) $('details.prompt', sheet).open = true; },
+  labelSave: b => { const e = $('#labelErr'); e.hidden = true;
+    try { const r = parseAI($('#labelPaste').value); if (r.type !== 'product' || !r.k) throw new Error('Ik zie geen voedingswaarden per 100 g in dit antwoord.');
+      const p = saveOwnProduct(b.dataset.code, {...r, n: r.naam, b: r.merk, src: 'label'}); openShopScan(true); toast(`${p.n} opgeslagen`);
+    } catch (err) { e.textContent = err.message; e.hidden = false; } },
+  manualProdSave: b => { const f = $('#mp'), v = n => $(`[name=${n}]`, f).value.trim();
+    const d = {n: v('n'), c: v('c'), k: toNum(v('k')), e: toNum(v('e')), kh: toNum(v('kh')), v: toNum(v('v')), g: toNum(v('g')), src: 'manual'};
+    if (!d.n || !d.k) { const e = $('#mpErr'); e.textContent = 'Vul minstens de naam en de kcal per 100 g in.'; e.hidden = false; return; }
+    saveOwnProduct(b.dataset.code, d); openShopScan(true); },
+  prodManage: () => openProdManage(),
+  prodDel: b => { if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'Zeker? Tik nog eens'; return; }
+    S.products = (S.products || []).filter(p => p.id !== b.dataset.id); save(); syncOwn(); renderProdList(); },
   barcode: () => openBarcode(),
   scan: () => startScan(),
   lookup: () => lookup(),
@@ -1592,18 +1847,24 @@ const ACT = {
   export: () => { const blob = new Blob([JSON.stringify(S, null, 1)], {type: 'application/json'}); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `brandstofmeter-backup-${todayKey()}.json`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); },
   import: () => $('#importFile').click(),
   demo: b => { if (S.profile && b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'Overschrijft je data, tik nog eens'; return; } loadDemo(); closeSheet(); render(); toast('Voorbeelddata geladen: Sam, 20, voetballer'); },
-  wipe: b => { if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'Zeker? Tik nog eens'; return; } localStorage.removeItem(KEY); S = blank(); memo.clear(); render(); },
+  wipe: b => { if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'Zeker? Tik nog eens'; return; } localStorage.removeItem(KEY); S = blank(); memo.clear(); syncOwn(); render(); },
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b) return; const f = ACT[b.dataset.a]; if (f) { e.preventDefault(); f(b, e); } });
 document.addEventListener('change', e => {
   const el = e.target, c = el.dataset.ch;
   if (el.id === 'importFile' && el.files[0]) {
     const fr = new FileReader();
-    fr.onload = () => { try { const o = JSON.parse(fr.result); if (!o.days || !o.v) throw 0; S = o; S.ui = Object.assign(blank().ui, o.ui || {}, {date: todayKey()}); save(); render(); toast('Back-up teruggezet'); } catch (_) { toast('Dit is geen geldige back-up'); } };
+    fr.onload = () => { try { const o = JSON.parse(fr.result); if (!o.days || !o.v) throw 0; S = o; S.ui = Object.assign(blank().ui, o.ui || {}, {date: todayKey()}); S.products = S.products || []; syncOwn(); save(); render(); toast('Back-up teruggezet'); } catch (_) { toast('Dit is geen geldige back-up'); } };
     fr.readAsText(el.files[0]); return;
   }
   if (!c) return;
   const k = S.ui.date;
+  if (c === 'pcat' || c === 'pg') {
+    const p = (S.products || []).find(x => x.id === el.dataset.id);
+    if (!p) return;
+    if (c === 'pcat') p.c = el.value; else { const g = toNum(el.value); if (g >= 1 && g <= 2000) { p.g = Math.round(g); p.pt = ''; } }
+    save(); syncOwn(); renderShopList(); renderProdList(); return;
+  }
   if (c === 'weight') { const d = day(k, true), v = toNum(el.value); d.weight = v >= 30 && v <= 300 ? Math.round(v * 10) / 10 : null; touch(k); render(); toast(d.weight ? 'Gewicht opgeslagen' : 'Gewicht gewist'); }
   if (c === 'sleep') { const d = day(k, true), v = toNum(el.value); d.sleep = el.value === '' ? null : clamp(v, 0, 16); touch(k); render(); }
   if (c === 'complete') { const d = day(k, true); d.complete = el.checked; touch(k); render(); if (el.checked) toast('Dag compleet, telt mee voor je echte verbruik'); }
@@ -1669,9 +1930,16 @@ function loadDemo() {
       M('tussendoor', 'Eiwitshake met banaan', 230, 25, 0, ['30 g whey', '1 banaan', '250 ml water'], ''),
     ]}))};
   S.menuCount = 1;
+  S.products = [
+    {id: 'pdemo1', ean: '', n: 'Jonge kaas 48+ plakken', b: 'Voorbeeld', c: 'beleg', g: 20, pt: '1 plak (20 g)', k100: 370, e100: 24, kh100: 0, v100: 30, added: t, src: 'demo'},
+    {id: 'pdemo2', ean: '', n: 'Cruesli rood fruit', b: 'Voorbeeld', c: 'granen', g: 45, pt: '45 g', k100: 430, e100: 8, kh100: 64, v100: 14, added: t, src: 'demo'},
+    {id: 'pdemo3', ean: '', n: 'Tijgerbrood volkoren', b: 'Voorbeeld', c: 'brood', g: 35, pt: '1 snee (35 g)', k100: 245, e100: 10, kh100: 40, v100: 3.5, added: t, src: 'demo'},
+  ];
+  syncOwn();
   save();
 }
 
+syncOwn();
 render();
 </script>
 </body>
